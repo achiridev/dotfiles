@@ -13,7 +13,7 @@ local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
 hl.bind(mainMod .. " + K", hl.dsp.window.pseudo())
 -- Portapapeles (Quickshell) — reemplaza el toggle de flotante.
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("quickshell ipc call clipboard toggle"))
-hl.bind(mainMod .. " + SHIFT + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + T", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
 -- Workspace Overview (Quickshell) — reemplaza a hyprexpo
@@ -48,10 +48,10 @@ hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "+1" })) -- "e+1"
 hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "-1" }))
 
 -- ───────── NAVEGACIÓN RELATIVA ENTRE WORKSPACES ─────────
-hl.bind(mainMod .. " + P", hl.dsp.focus({ workspace = "+1" }))
-hl.bind(mainMod .. " + O", hl.dsp.focus({ workspace = "-1" }))
-hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.move({ workspace = "+1" }))
-hl.bind(mainMod .. " + SHIFT + O", hl.dsp.window.move({ workspace = "-1" }))
+hl.bind(mainMod .. " + O", hl.dsp.focus({ workspace = "+1" }))
+hl.bind(mainMod .. " + I", hl.dsp.focus({ workspace = "-1" }))
+hl.bind(mainMod .. " + SHIFT + O", hl.dsp.window.move({ workspace = "+1" }))
+hl.bind(mainMod .. " + SHIFT + I", hl.dsp.window.move({ workspace = "-1" }))
 
 -- ───────── SCRIPTS DEL SISTEMA ───────────
 hl.bind(" Print ", hl.dsp.exec_cmd("~/.local/bin/screenshot.sh"))

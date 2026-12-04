@@ -80,6 +80,48 @@
         "type": "FILES",
         "pattern": "20_Proyectos/EarnIt/Indice EarnIt.md",
         "patternType": "STRICT"
+      },
+      {
+        "name": "",
+        "active": true,
+        "type": "FILES",
+        "pattern": "40_Cerebro/Backend/1 - Java Puro/Indice Backend - Java Puro.md",
+        "patternType": "STRICT"
+      },
+      {
+        "name": "",
+        "active": true,
+        "type": "FILES",
+        "pattern": "40_Cerebro/Backend/2 - Java Enterprise/Indice Backend - Java Enterprise.md",
+        "patternType": "STRICT"
+      },
+      {
+        "name": "",
+        "active": true,
+        "type": "FILES",
+        "pattern": "40_Cerebro/Backend/3 - Spring Boot/Indice Backend - Spring Boot.md",
+        "patternType": "STRICT"
+      },
+      {
+        "name": "",
+        "active": true,
+        "type": "FILES",
+        "pattern": "40_Cerebro/Backend/4- Core Backend/Indice Backend - Core Backend.md",
+        "patternType": "STRICT"
+      },
+      {
+        "name": "",
+        "active": true,
+        "type": "FILES",
+        "pattern": "40_Cerebro/Backend/5 - Sistemas Distribuidos y Cloud/Indice Backend - Sistemas Distribuidos y Cloud.md",
+        "patternType": "STRICT"
+      },
+      {
+        "name": "",
+        "active": true,
+        "type": "FILES",
+        "pattern": "40_Cerebro/Backend/99 - Extras/Indice Backend - Extras.md",
+        "patternType": "STRICT"
       }
     ],
     "frontMatter": [

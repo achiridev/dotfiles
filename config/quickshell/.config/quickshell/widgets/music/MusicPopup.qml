@@ -54,7 +54,7 @@ PopupWindow {
     anchor.rect.y: anchorItem ? anchorItem.height : 0
     anchor.adjustment: PopupAdjustment.Slide
 
-    implicitWidth: 440
+    implicitWidth: 456
     implicitHeight: card.implicitHeight
     color: "transparent"
 
@@ -63,11 +63,7 @@ PopupWindow {
         width: popup.implicitWidth
         implicitHeight: stack.implicitHeight + (AppTheme.paddingLarge + AppTheme.paddingSmall) * 2
         radius: AppTheme.radiusLarge
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.alpha(AppTheme.musicAccent, 0.16) }
-            GradientStop { position: 0.4; color: AppTheme.bgPopup }
-            GradientStop { position: 1.0; color: AppTheme.bgPopup }
-        }
+        color: AppTheme.bgPopup
         border.width: 1
         border.color: AppTheme.borderColor
         transformOrigin: Item.Top
@@ -128,7 +124,7 @@ PopupWindow {
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Reproduce algo en YouTube Music y aparecerá aquí."
+                    text: "Reproduce algo en Glassy Music y aparecerá aquí."
                     font.family: AppTheme.fontLayout
                     font.pixelSize: AppTheme.fontSmall
                     color: AppTheme.textSecondary
@@ -147,7 +143,7 @@ PopupWindow {
                     Text {
                         id: emptyCta
                         anchors.centerIn: parent
-                        text: "Abrir YouTube Music"
+                        text: "Abrir Glassy Music"
                         font.family: AppTheme.fontLayout
                         font.pixelSize: AppTheme.fontBase
                         font.weight: Font.Bold
@@ -189,11 +185,13 @@ PopupWindow {
                             Layout.fillWidth: true
                             spacing: AppTheme.paddingBase
 
-                            Artwork {
-                                Layout.preferredWidth: 104
-                                Layout.preferredHeight: 104
-                                radius: AppTheme.radiusLarge
+                            Vinyl {
+                                Layout.preferredWidth: 132
+                                Layout.preferredHeight: 132
+                                size: 132
                                 source: MprisService.effectiveArtUrl
+                                playing: MprisService.isPlaying
+                                showTonearm: true
                             }
 
                             ColumnLayout {
@@ -392,7 +390,7 @@ PopupWindow {
                             Item { Layout.fillWidth: true }
 
                             Text {
-                                text: "Abrir YouTube Music 󰏌"
+                                text: "Abrir Glassy Music 󰏌"
                                 font.family: AppTheme.fontLayout
                                 font.pixelSize: AppTheme.fontSmall
                                 color: openHover.containsMouse ? AppTheme.musicAccent : AppTheme.textSecondary

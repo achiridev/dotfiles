@@ -12,5 +12,6 @@
   "monospaceFontFamily": "JetBrainsMono Nerd Font",
   "showViewHeader": true,
   "nativeMenus": false,
-  "accentColor": ""
+  "accentColor": "",
+  "showRibbon": true
 }
