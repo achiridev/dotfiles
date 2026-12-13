@@ -194,8 +194,13 @@ QtObject {
     // y dos satélites laterales que muestran el anillo completo (overflow).
     readonly property int launcherGearStations: 8
     // mod 360 == 0
-    readonly property real launcherGearRadius: 236
+    // Radio de paso del engranaje. Es más grande que el anillo de tarjetas
+    // (`launcherSlotOrbit`) para que el aro y los dientes queden FUERA de las
+    // tarjetas y se lean: sin esto las 8 tarjetas tapan la corona entera.
+    readonly property real launcherGearRadius: 300
     readonly property real launcherGearToothH: 48
+    // Radio donde orbitan las 8 tarjetas de apps (dentro del aro).
+    readonly property real launcherSlotOrbit: 232
     readonly property real launcherCenterSize: 172 // hub circular (diámetro)
     readonly property real launcherSatellites: 3 // dientes por satélite
     readonly property real launcherSatRadius: 78
@@ -238,5 +243,15 @@ QtObject {
         onFileChanged: reload()
     }
     // 2. Parseamos el JSON para extraer los colores
+
+    // Señal agregada: CUALQUIER cambio efectivo de paleta (recarga de wallust,
+    // preview del Panel de Control o accentOverride) debe repintar los Canvas
+    // que no son Items (engranajes). `colors` solo cambia al recargar el
+    // archivo, por eso no basta con la señal onColorsChanged.
+    signal paletteChanged()
+
+    onColorsChanged: root.paletteChanged()
+    onPalettePreviewChanged: root.paletteChanged()
+    onAccentOverrideChanged: root.paletteChanged()
 
 }

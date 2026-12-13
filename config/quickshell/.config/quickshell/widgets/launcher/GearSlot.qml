@@ -24,12 +24,13 @@ Rectangle {
     // Contra-rotación del contenido (icono + label) para que quede vertical
     // a la pantalla aunque el dial/satélite que lo contiene esté rotado.
     property real counterRot: 0
-    // Tunables del foco: la app seleccionada crece y baja hacia el centro
-    // del engranaje para no sobresalir de la corona.
+    // Tunables del foco: la app seleccionada crece y se separa ligeramente
+    // hacia el centro. El anillo de tarjetas vive dentro del aro, así que no
+    // hace falta meterla hacia el hub para que no sobresalga de la corona.
     property real focusScale: 1.18
     property real focusCellGrow: 10
     property real focusIconGrow: 10
-    property real focusOrbitInset: 24
+    property real focusOrbitInset: 0
 
     signal clicked(var app)
 
@@ -58,9 +59,9 @@ Rectangle {
     y: Math.sin(root.angleDeg * Math.PI / 180) * root.effOrbit - root.height / 2
     z: root.hovered ? 10 : (root.isFocus ? 5 : 1)
     scale: root.isFocus ? root.focusScale : (root.hovered ? 1.08 : 1)
-    color: root.isFocus ? Qt.alpha(AppTheme.accent, 0.4) : root.hovered ? AppTheme.surface : Qt.alpha(AppTheme.fg, 0.04)
+    color: root.isFocus ? Qt.alpha(GearStyle.accent, 0.26) : root.hovered ? Qt.alpha(AppTheme.fg, 0.12) : Qt.alpha(AppTheme.bg, 0.40)
     border.width: root.isFocus ? 2 : 1
-    border.color: root.isFocus ? Qt.alpha(AppTheme.accent, 1) : root.hovered ? Qt.alpha(AppTheme.accent, 0.9) : Qt.alpha(AppTheme.borderColor, 0.35)
+    border.color: root.isFocus ? Qt.alpha(GearStyle.accent, 1) : root.hovered ? Qt.alpha(GearStyle.accent, 0.9) : Qt.alpha(AppTheme.fg, 0.18)
 
     Item {
         anchors.centerIn: parent

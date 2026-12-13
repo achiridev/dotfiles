@@ -1,15 +1,16 @@
 // widgets/launcher/Gear.qml
 // Engranaje principal del launcher: la SILUETA (Canvas) gira junto con los
 // 8 cuadros de apps, soldados a la rueda (rueda real). El cuadro que asienta
-// en el tope —(offset % 8)— es el FOCO y muestra la app seleccionada.
+// en el tope —(offset % N, con N = LauncherState.gearSize)— es el FOCO y
+// muestra la app seleccionada.
 //   - reposo: rot = -(offset % N) * step  (retargetable, easing OutCubic);
 //     cada paso = un "clic de trinquete"; → gira ANTIHORARIO.
 //   - búsqueda: "spin" de +360° (InOutCubic); al terminar se normaliza al
 //     instante (la pose es idéntica mod 360).
-// Mapeo del anillo: cuadro físico index i -> AppModel.wheelAt(i) ==
-// ringApps[8*floor(offset/8) + i]; el cuadro (offset % 8) queda arriba y es
-// el foco (muestra ringApps[offset]). El rebase a página nueva (offset += 8)
-// hace snap del dial a orientación 0 con los datos de la página siguiente.
+// Mapeo del anillo: cuadro físico index i -> ringApps[página + i]; el cuadro
+// (offset % N) queda arriba y es el foco (muestra ringApps[offset]). El rebase
+// a página nueva (offset += N) hace snap del dial a orientación 0 con los datos
+// de la página siguiente.
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -50,7 +51,7 @@ Item {
     // global (engranaje central). Permite que cada gear muestre una página
     // distinta durante la transición de cambio de página.
     property int pageBase: -1
-    readonly property int crownPage: root.pageBase >= 0 ? root.pageBase : 8 * Math.floor(AppModel.offset / 8)
+    readonly property int crownPage: root.pageBase >= 0 ? root.pageBase : LauncherState.gearSize * Math.floor(AppModel.offset / LauncherState.gearSize)
 
     signal clickedSlot(var app)
 
@@ -84,14 +85,24 @@ Item {
     }
 
     function poseTo(pose, animated) {
-        if (animated && pose !== disc.rotation) {
+        // Camino corto: al cruzar de página el reposo salta de -315° a 0° (misma
+        // pose visual, 45° de diferencia real). Sin esto la animación recorría
+        // 315° hacia atrás.
+        let target = pose;
+        if (animated) {
+            while (target - disc.rotation > 180)
+                target -= 360;
+            while (target - disc.rotation < -180)
+                target += 360;
+        }
+        if (animated && target !== disc.rotation) {
             poseAnim.stop();
             poseAnim.from = disc.rotation;
-            poseAnim.to = pose;
+            poseAnim.to = target;
             poseAnim.duration = root.durationRest;
             poseAnim.start();
-        } else {
-            disc.rotation = pose;
+        } else if (!animated) {
+            disc.rotation = target;
         }
     }
 
@@ -124,37 +135,8 @@ Item {
     }
 
     // ============================================================
-    // SILUETA: genera UN único subcamino continuo de engranaje (disco +
-    // dientes). Sin fill/stroke: cada canvas (principal o satélite) lo pinta
-    // con su gradiente y contorno propios.
+    // SILUETA: GearStyle es la fuente única (launcher + picker).
     // ============================================================
-    function buildGearPath(ctx, cx, cy, R, toothH, teeth) {
-        const outer = R + toothH / 2;
-        const rim = R - toothH / 2;
-        const step = (Math.PI * 2) / teeth;
-        const toothW = step * 0.6; // anchura angular de cada diente
-        ctx.beginPath();
-        for (let i = 0; i < teeth; ++i) {
-            // Fase: el diente queda CENTRADO en el ángulo -90 + i*step (el de
-            // su celda/slot), no desplazado medio ancho: diente ≡ cuadro.
-            const ta = -Math.PI / 2 + i * step - toothW / 2;
-            const te = ta + toothW;
-            if (i === 0)
-                ctx.moveTo(cx + Math.cos(ta) * outer, cy + Math.sin(ta) * outer);
-
-            // vano exterior del diente
-            ctx.arc(cx, cy, outer, ta, te, false);
-            // flanco hacia dentro (almohadilla/raíz del diente)
-            ctx.lineTo(cx + Math.cos(te) * rim, cy + Math.sin(te) * rim);
-            // canal interior entre dientes
-            const nx = ta + step;
-            ctx.arc(cx, cy, rim, te, nx, false);
-            // flanco saliente hacia el siguiente diente
-            ctx.lineTo(cx + Math.cos(nx) * outer, cy + Math.sin(nx) * outer);
-        }
-        ctx.closePath();
-    }
-
     width: root.outerR * 2
     height: root.outerR * 2
     // El reposo se dispara sobre internalOffset (la misma propiedad que lee
@@ -179,7 +161,7 @@ Item {
         width: parent.width
         height: parent.height
 
-        // --- Silueta mecánica ---
+        // --- Silueta mecánica (geometría + paleta en GearStyle) ---
         Canvas {
             id: gearBody
 
@@ -190,103 +172,40 @@ Item {
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onPaint: {
-                const n = LauncherState.gearSize;
-                const cx = gearBody.width / 2;
-                const cy = gearBody.height / 2;
                 const ctx = gearBody.getContext("2d");
                 ctx.reset();
-                root.buildGearPath(ctx, cx, cy, root.radius, root.toothH, n);
-                // Cuerpo casi opaco con gradiente del color de acento.
-                const grad = ctx.createRadialGradient(cx, cy, root.radius * 0.2, cx, cy, root.radius + root.toothH);
-                grad.addColorStop(0, Qt.alpha(AppTheme.color4, 0.96));
-                grad.addColorStop(0.55, Qt.alpha(AppTheme.color4, 0.84));
-                grad.addColorStop(1, Qt.alpha(AppTheme.color4, 0.7));
-                ctx.fillStyle = grad;
-                ctx.fill();
-                // Contorno exterior con acento del tema.
-                ctx.strokeStyle = Qt.alpha(AppTheme.color4, 0.95);
-                ctx.lineWidth = 3;
-                ctx.stroke();
-                // Aro interior (inset) acentuado.
-                ctx.beginPath();
-                ctx.arc(cx, cy, root.radius - root.toothH * 0.15, 0, Math.PI * 2);
-                ctx.strokeStyle = Qt.alpha(AppTheme.color4, 0.55);
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
+                GearStyle.paintWheel(ctx, gearBody.width, gearBody.height, root.radius, root.toothH, LauncherState.gearSize);
             }
 
             Connections {
-                function onColorsChanged() {
+                function onPaletteChanged() {
                     gearBody.requestPaint();
                 }
 
                 target: AppTheme
             }
 
-        }
-
-        // ============================================================
-        // MARCA DE FOCO: rombo radial sobre el diente, SIEMPRE visible
-        // mientras el launcher está abierto. Es hija del dial (disc) y
-        // ROTA EN BLOQUE CON EL ENGRANAJE, orbitando con el diente al
-        // que está adherida (no se queda fija en el tope de pantalla).
-        // Se sitúa en la franja intermedia entre el hub central y la
-        // corona. Color accent, con borde del mismo color más oscuro.
-        // ============================================================
-        Item {
-            visible: root.crownVisible && LauncherState.open
-
-            anchors.centerIn: parent
-            width: 0
-            height: 0
-
-            Canvas {
-                id: markBody
-
-                width: 400
-                height: 400
-                anchors.centerIn: parent
-                antialiasing: true
-                opacity: 1.0
-
-                onPaint: {
-                    const ctx = markBody.getContext("2d");
-                    ctx.reset();
-                    const cx = markBody.width / 2;
-                    const cy = markBody.height / 2;
-                    const mid = 160; // franja entre hub (~86) y corona de slots (~193)
-                    const len = 52; // largo radial del rombo
-                    const w = 30; // ancho del rombo
-                    // Rombo/diamante alargado radialmente, centrado en (cy-mid),
-                    // apuntando hacia la punta del diente.
-                    ctx.beginPath();
-                    ctx.moveTo(cx, cy - mid - len / 2);
-                    ctx.lineTo(cx - w / 2, cy - mid);
-                    ctx.lineTo(cx, cy - mid + len / 2);
-                    ctx.lineTo(cx + w / 2, cy - mid);
-                    ctx.closePath();
-                    // Relleno accent casi opaco.
-                    ctx.fillStyle = Qt.alpha(AppTheme.accent, 0.9);
-                    ctx.fill();
-                    // Borde del mismo color pero una tonalidad más oscura.
-                    ctx.strokeStyle = Qt.darker(AppTheme.accent, 1.4);
-                    ctx.lineWidth = 4;
-                    ctx.lineJoin = "round";
-                    ctx.stroke();
+            // La geometría también puede cambiar en runtime (tema).
+            Connections {
+                function onRadiusChanged() {
+                    gearBody.requestPaint();
                 }
 
-                Component.onCompleted: requestPaint()
-                Connections {
-                    function onColorsChanged() {
-                        markBody.requestPaint();
-                    }
-
-                    target: AppTheme
+                function onToothHChanged() {
+                    gearBody.requestPaint();
                 }
 
+                target: root
             }
 
         }
+
+        // ============================================================
+        // El antiguo rombo de foco se eliminó: vivía dentro del dial y
+        // quedaba sobre el diente físico 0, no sobre el foco tras girar
+        // (marcaba la app anterior). El foco se comunica con la tarjeta
+        // resaltada + el hub central.
+        // ============================================================
 
     }
 
@@ -318,12 +237,15 @@ Item {
 
             GearSlot {
                 angleDeg: -90 + index * LauncherState.step + disc.rotation
-                orbitRadius: root.radius
+                orbitRadius: AppTheme.launcherSlotOrbit
                 cellW: AppTheme.launcherSlotW
                 cellH: AppTheme.launcherSlotH
                 iconPx: AppTheme.launcherIconPx
                 // Foco = cuadro de la página mostrada por este gear.
-                isFocus: index === AppModel.mod(root.internalOffset, 8)
+                isFocus: index === AppModel.mod(root.internalOffset, LauncherState.gearSize)
+                // En los satélites (escala ~0.33) las etiquetas no se leen:
+                // se ocultan para no apelmazar la corona.
+                showLabel: root.gearScale > 0.55
                 app: AppModel.ringApps[AppModel.mod(root.crownPage + index, AppModel.ringCount)]
                 onClicked: (app) => {
                     return root.clickedSlot(app);

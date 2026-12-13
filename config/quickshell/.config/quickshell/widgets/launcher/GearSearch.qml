@@ -130,7 +130,7 @@ Rectangle {
     radius: root.hubSize / 2
     color: Qt.alpha(AppTheme.bgPopup, 0.85)
     border.width: 2
-    border.color: root.hubSearching ? Qt.alpha(AppTheme.accent, 0.9) : Qt.alpha(AppTheme.color4, 0.7)
+    border.color: root.hubSearching ? Qt.alpha(GearStyle.accent, 0.9) : Qt.alpha(GearStyle.rimLight, 0.75)
     scale: root.hubScale
     visible: root.hubVisible
     Behavior on hubX { NumberAnimation { duration: AppTheme.launcherGearTransitionMs; easing.type: Easing.InOutCubic } }
@@ -150,7 +150,7 @@ Rectangle {
         radius: (root.hubSize - 10) / 2
         color: "transparent"
         border.width: 1.5
-        border.color: Qt.alpha(AppTheme.color4, 0.45)
+        border.color: Qt.alpha(GearStyle.rimLight, 0.45)
 
         Behavior on border.color {
             ColorAnimation {

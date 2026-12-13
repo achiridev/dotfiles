@@ -6,6 +6,7 @@
 // Click = aplicar; click derecho = asignar a carpeta.
 import QtQuick
 import Quickshell
+import Quickshell.Widgets
 
 import qs.globals
 import qs.services
@@ -36,8 +37,9 @@ Item {
     readonly property real gearR: root.width / 2 - root.toothH
     // Preview "congelada": el disco (imagen) no crece con el engranaje — se
     // topa en `wpGearPreviewCap` mientras la silueta de dientes puede agrandarse
-    // (el scale de foco se aplica SOLO a la silueta, no al disco).
-    readonly property real imgD: Math.min((root.gearR - root.toothH * 1.25) * 2, AppTheme.wpGearPreviewCap)
+    // (el scale de foco se aplica SOLO a la silueta, no al disco). El radio se
+    // toma del aro de GearStyle para que la imagen nunca pise los dientes.
+    readonly property real imgD: Math.min((GearStyle.miniInnerRadius(root.gearR, root.toothH) - 1) * 2, AppTheme.wpGearPreviewCap)
     readonly property int teeth: 12
 
     // Tamaño del engranaje (dimensionado por el tablero; default el del tema).
@@ -103,59 +105,11 @@ Item {
         onPaint: {
             const ctx = gearCanvas.getContext("2d");
             ctx.reset();
-            const cx = gearCanvas.width / 2;
-            const cy = gearCanvas.height / 2;
-            root.buildGearPath(ctx, cx, cy, root.gearR, root.toothH, root.teeth);
-            // Cuerpo: SOLO el engranaje del FOCO se tiñe de acento (mezclado
-            // con `focusProgress` para animarlo al ganar/perder). El resto es
-            // oscuro translúcido; el "Actual" ya no pinta el cuerpo.
-            const t = root.focusProgress;
-            const mix = (a, b) => a + (b - a) * t;
-            const base = Qt.alpha(AppTheme.bg, 0.5);
-            const acc = Qt.lighter(AppTheme.accent, 1.15);
-            const c0 = Qt.rgba(mix(base.r, acc.r), mix(base.g, acc.g), mix(base.b, acc.b), mix(0.5, 0.85));
-            const c1 = Qt.rgba(mix(base.r, acc.r), mix(base.g, acc.g), mix(base.b, acc.b), mix(0.64, 0.92));
-            const c2 = Qt.rgba(mix(base.r, acc.r), mix(base.g, acc.g), mix(base.b, acc.b), mix(0.78, 1.0));
-            const grad = ctx.createRadialGradient(cx, cy, root.gearR * 0.2, cx, cy, root.width / 2);
-            grad.addColorStop(0, c0);
-            grad.addColorStop(0.7, c1);
-            grad.addColorStop(1, c2);
-            ctx.fillStyle = grad;
-            ctx.fill();
-            // Contorno: el FOCO lleva el anillo de acento (el único en color,
-            // grueso y con transición también al liberar/conceder el foco);
-            // el Actual un aro fino del mismo acento; hover sutil; reposo neutro.
-            let ring;
-            let ringW;
-            if (t > 0) {
-                ring = Qt.alpha(AppTheme.accent, 0.6 + t * 0.4);
-                ringW = 2 + t * 2;
-            } else if (root.isCurrent) {
-                ring = Qt.alpha(AppTheme.accent, 0.35);
-                ringW = 1.5;
-            } else if (root.hovered) {
-                ring = Qt.alpha(AppTheme.accent, 0.55);
-                ringW = 1.5;
-            } else {
-                ring = Qt.alpha(AppTheme.borderColor, 0.7);
-                ringW = 1.5;
-            }
-            ctx.strokeStyle = ring;
-            ctx.lineWidth = ringW;
-            ctx.stroke();
-            // Aro interior para "leer" la corona de dientes (acento con foco).
-            // Se traza DENTRO del disco sólido (rim = gearR - toothH/2) para
-            // no quedar fragmentado en los valles entre dientes: siempre es un
-            // círculo continuo, nunca arcos sueltos fuera de la silueta.
-            ctx.beginPath();
-            ctx.arc(cx, cy, root.gearR - root.toothH * 0.75, 0, Math.PI * 2);
-            ctx.strokeStyle = Qt.alpha(t > 0 ? AppTheme.accent : AppTheme.fg, 0.45);
-            ctx.lineWidth = 1;
-            ctx.stroke();
+            GearStyle.paintMini(ctx, gearCanvas.width, gearCanvas.height, root.gearR, root.toothH, root.teeth, root.focusProgress, root.isCurrent, root.hovered);
         }
         Connections {
             target: AppTheme
-            function onColorsChanged() { gearCanvas.requestPaint() }
+            function onPaletteChanged() { gearCanvas.requestPaint() }
         }
     }
 
@@ -169,11 +123,13 @@ Item {
         height: root.imgD
         z: 1
 
-        Rectangle {
+        // ClippingRectangle (no Rectangle+clip): `clip` recorta al rectángulo,
+        // no a las esquinas redondeadas, y las esquinas de la preview se salían
+        // sobre los dientes. Este tipo recorta de verdad al círculo.
+        ClippingRectangle {
             anchors.fill: parent
             radius: width / 2
             color: Qt.alpha(AppTheme.bg, 0.9)
-            clip: true
             // Borde de acento del disco: señal de foco siempre visible (el foco
             // es el único engranaje con este anillo sobre la imagen).
             border.color: Qt.alpha(AppTheme.accent, 0.75 + root.focusProgress * 0.25)
@@ -246,26 +202,5 @@ Item {
             else
                 root.contextRequested(root.item, root)
         }
-    }
-
-    // Silueta de engranaje (disc + dientes) — mismo generador que el launcher.
-    function buildGearPath(ctx, cx, cy, R, toothH, teeth) {
-        const outer = R + toothH / 2;
-        const rim = R - toothH / 2;
-        const step = (Math.PI * 2) / teeth;
-        const toothW = step * 0.6;
-        ctx.beginPath();
-        for (let i = 0; i < teeth; ++i) {
-            const ta = -Math.PI / 2 + i * step - toothW / 2;
-            const te = ta + toothW;
-            if (i === 0)
-                ctx.moveTo(cx + Math.cos(ta) * outer, cy + Math.sin(ta) * outer);
-            ctx.arc(cx, cy, outer, ta, te, false);
-            ctx.lineTo(cx + Math.cos(te) * rim, cy + Math.sin(te) * rim);
-            const nx = ta + step;
-            ctx.arc(cx, cy, rim, te, nx, false);
-            ctx.lineTo(cx + Math.cos(nx) * outer, cy + Math.sin(nx) * outer);
-        }
-        ctx.closePath();
     }
 }
