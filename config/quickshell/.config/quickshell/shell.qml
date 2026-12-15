@@ -12,6 +12,7 @@ import qs.windows.wallpapers
 import qs.windows.launcher
 import qs.windows.activate
 import qs.windows.clipboard
+import qs.windows.lock
 import qs.widgets.notifications
 
 ShellRoot {
@@ -73,4 +74,9 @@ ShellRoot {
 
     // Panel de control: PERMANENTE, no se desactiva.
     ControlPanel {}
+
+    // Bloqueo de sesión: PERMANENTE. WlSessionLock no puede destruirse
+    // mientras la sesión está bloqueada; las superficies por monitor solo
+    // existen con LockService.locked = true.
+    LockRoot {}
 }

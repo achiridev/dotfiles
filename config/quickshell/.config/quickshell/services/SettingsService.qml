@@ -43,6 +43,21 @@ Singleton {
     property bool dndEnabled: false
     property int historyLimit: 500
 
+    // ---- Bloqueo (pantalla de bóveda) ----
+    property real lockBlur: 0.55
+    property real lockDim: 0.45
+    property real lockVignette: 0.55
+    property real lockVaultScale: 1.0
+    property real lockGearSpeed: 1.0
+    property real lockGlow: 0.7
+    property bool lockUseWallust: false
+    property bool lockShowClock: true
+    property bool lockShowDate: true
+    property bool lockShowSystem: true
+    property bool lockSoundEnabled: false
+    property real lockSoundVolume: 0.35
+    property bool lockCornerGears: true
+
     // Claves a persistir. Se usa para leer y escribir sin repetir la lista
     // nueve veces; las propiedades de arriba son la declaración real de cada
     // ajuste.
@@ -56,7 +71,20 @@ Singleton {
         "notificationsEnabled",
         "clipboardEnabled",
         "dndEnabled",
-        "historyLimit"
+        "historyLimit",
+        "lockBlur",
+        "lockDim",
+        "lockVignette",
+        "lockVaultScale",
+        "lockGearSpeed",
+        "lockGlow",
+        "lockUseWallust",
+        "lockShowClock",
+        "lockShowDate",
+        "lockShowSystem",
+        "lockSoundEnabled",
+        "lockSoundVolume",
+        "lockCornerGears"
     ]
 
     // ============================================================
@@ -194,4 +222,17 @@ Singleton {
     onClipboardEnabledChanged: _onChanged()
     onDndEnabledChanged: _onChanged()
     onHistoryLimitChanged: _onChanged()
+    onLockBlurChanged: _onChanged()
+    onLockDimChanged: _onChanged()
+    onLockVignetteChanged: _onChanged()
+    onLockVaultScaleChanged: _onChanged()
+    onLockGearSpeedChanged: _onChanged()
+    onLockGlowChanged: _onChanged()
+    onLockUseWallustChanged: _onChanged()
+    onLockShowClockChanged: _onChanged()
+    onLockShowDateChanged: _onChanged()
+    onLockShowSystemChanged: _onChanged()
+    onLockSoundEnabledChanged: _onChanged()
+    onLockSoundVolumeChanged: _onChanged()
+    onLockCornerGearsChanged: _onChanged()
 }

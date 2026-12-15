@@ -5,6 +5,8 @@
 //   0 = Componentes de Quickshell (toggles)
 //   1 = Colores/Wallust (temas + acento + paleta)
 //   2 = Energía (modos de energía + estado del sistema)
+//   3 = Notificaciones
+//   4 = Bloqueo (bóveda mecánica: fondo, estética, sonido y preview)
 // Cada sección es un widget independiente en widgets/control/. El panel es
 // PERMANENTE: no se auto-desactiva ni se cierra por foco.
 import QtQuick
@@ -32,7 +34,8 @@ FloatingWindow {
         { icon: String.fromCodePoint(0xf0c9), label: "Componentes" },
         { icon: String.fromCodePoint(0xf1fc), label: "Colores" },   // pincel/paleta
         { icon: String.fromCodePoint(0xf07b), label: "Energía" },
-        { icon: String.fromCodePoint(0xf0f3), label: "Notificaciones" }
+        { icon: String.fromCodePoint(0xf0f3), label: "Notificaciones" },
+        { icon: String.fromCodePoint(0xf023), label: "Bloqueo" }
     ]
 
     // Identificador para la windowrule de Hyprland (float + center).
@@ -267,6 +270,10 @@ FloatingWindow {
                     Loader {
                         active: panel.currentSection === 3
                         sourceComponent: NotificationsSection {}
+                    }
+                    Loader {
+                        active: panel.currentSection === 4
+                        sourceComponent: LockSection {}
                     }
                 }
             }

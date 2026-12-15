@@ -43,6 +43,7 @@ Singleton {
     // El panel es un centro de control con varias secciones; solo se
     // muestra una a la vez (StackLayout en ControlPanel). Índices:
     //   0 = Componentes  1 = Colores (Wallust)  2 = Energía
+    //   3 = Notificaciones  4 = Bloqueo (bóveda mecánica)
     // ============================================================
     property int panelSection: 0
 

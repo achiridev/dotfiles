@@ -24,7 +24,8 @@ hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(launcher))
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprpicker -a"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("quickshell ipc call lock lock || hyprlock"))
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("hyprpicker -a"))
 
 -- ───────── MOVER FOCO ─────────
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
