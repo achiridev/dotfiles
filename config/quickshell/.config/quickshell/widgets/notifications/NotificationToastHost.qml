@@ -11,7 +11,7 @@ import qs.widgets.notifications
 // widgets/notifications/NotificationToastHost.qml
 // Host per-monitor de toasts: un PanelWindow chico anclado al top-right de
 // cada monitor (layer Overlay, exclusiveZone 0 para no empujar ventanas).
-// Los toasts se apilan en un Column; máx. 3 visibles (AppTheme.notificationsToastMaxVisible).
+// Los toasts se apilan en un Column; máx. SettingsService.toastMaxVisible (3).
 Scope {
     id: host
 
@@ -84,7 +84,7 @@ Scope {
                         const toastObj = component.createObject(toastColumn, {
                             "notification": notification,
                             "index": toastColumn.toastStack.length,
-                            "maxVisible": AppTheme.notificationsToastMaxVisible
+                            "maxVisible": SettingsService.toastMaxVisible
                         });
 
                         if (toastObj) {
@@ -101,7 +101,7 @@ Scope {
                     }
 
                     function limitStack() {
-                        while (toastColumn.toastStack.length > AppTheme.notificationsToastMaxVisible) {
+                        while (toastColumn.toastStack.length > SettingsService.toastMaxVisible) {
                             const old = toastColumn.toastStack.shift();
                             if (old) old.dismiss();
                         }

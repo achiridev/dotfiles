@@ -42,6 +42,7 @@ Singleton {
     property bool clipboardEnabled: true
     property bool dndEnabled: false
     property int historyLimit: 500
+    property int toastMaxVisible: 3
 
     // ---- Bloqueo (pantalla de bóveda) ----
     property real lockBlur: 0.55
@@ -72,6 +73,7 @@ Singleton {
         "clipboardEnabled",
         "dndEnabled",
         "historyLimit",
+        "toastMaxVisible",
         "lockBlur",
         "lockDim",
         "lockVignette",
@@ -222,6 +224,7 @@ Singleton {
     onClipboardEnabledChanged: _onChanged()
     onDndEnabledChanged: _onChanged()
     onHistoryLimitChanged: _onChanged()
+    onToastMaxVisibleChanged: _onChanged()
     onLockBlurChanged: _onChanged()
     onLockDimChanged: _onChanged()
     onLockVignetteChanged: _onChanged()

@@ -33,7 +33,7 @@ FloatingWindow {
     readonly property var sections: [
         { icon: String.fromCodePoint(0xf0c9), label: "Componentes" },
         { icon: String.fromCodePoint(0xf1fc), label: "Colores" },   // pincel/paleta
-        { icon: String.fromCodePoint(0xf07b), label: "Energía" },
+        { icon: String.fromCodePoint(0xf0e7), label: "Energía" },
         { icon: String.fromCodePoint(0xf0f3), label: "Notificaciones" },
         { icon: String.fromCodePoint(0xf023), label: "Bloqueo" }
     ]

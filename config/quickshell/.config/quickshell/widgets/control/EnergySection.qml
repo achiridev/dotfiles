@@ -51,7 +51,7 @@ Item {
         }
 
         Layout.fillWidth: true
-        implicitHeight: btnRow.implicitHeight + AppTheme.paddingLarge * 2
+        implicitHeight: btnRow.implicitHeight + AppTheme.paddingBase * 2
         radius: AppTheme.radiusSmall
         color: isActive ? Qt.alpha(AppTheme.accent, 0.16)
              : mouse.containsMouse ? AppTheme.surface
@@ -129,7 +129,7 @@ Item {
         property color c: AppTheme.accent
 
         implicitWidth: pillRow.implicitWidth + AppTheme.paddingBase * 2 + 4
-        implicitHeight: pillRow.implicitHeight + AppTheme.paddingSmall * 2
+        implicitHeight: pillRow.implicitHeight + AppTheme.paddingBase * 2
         radius: height / 2
         color: Qt.alpha(c, 0.10)
         border.width: 1

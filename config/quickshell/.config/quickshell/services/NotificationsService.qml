@@ -190,10 +190,11 @@ Singleton {
 
     function setDND(enabled) {
         root.dndEnabled = enabled;
+        SettingsService.dndEnabled = enabled;
     }
 
     function toggleDND() {
-        root.dndEnabled = !root.dndEnabled;
+        root.setDND(!root.dndEnabled);
     }
 
     // ──────────────────────────────────────────────────────────────

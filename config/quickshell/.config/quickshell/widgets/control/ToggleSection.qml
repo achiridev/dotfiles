@@ -1,8 +1,7 @@
 // widgets/control/ToggleSection.qml
-// Sección "Componentes" del Panel de Control. Permite activar/desactivar los
-// componentes de Quickshell (Bar, Overview, Wallpapers, Launcher, Activate,
-// Visualizer, Notificaciones, Portapapeles). Cada toggle escribe
-// ControlState.<x>Enabled, que alimenta los Loaders de shell.qml.
+// Sección "Componentes" del Panel de Control. Muestra cada componente de
+// Quickshell como tarjeta con dos acciones separadas: activar/desactivar y,
+// si el componente tiene pestaña propia en este panel, ir a configurarlo.
 import QtQuick
 import QtQuick.Layouts
 import qs.globals
@@ -13,150 +12,307 @@ Item {
     // Altura natural de la sección (para que el panel se ajuste).
     readonly property int sectionHeight: 360
 
-    // Fila con switch on/off reutilizable en toda la sección.
-    component ToggleRow: Rectangle {
-        id: row
+    // ── Botón de acción reutilizable ─────────────────────────────────────
+    component ActionButton: Rectangle {
+        id: btn
         property string label: ""
         property string icon: ""
-        property bool checked: false
-        property var onToggled: null
-
-        readonly property color activeColor: checked ? AppTheme.accent : AppTheme.color8
+        property bool accent: false
+        property bool danger: false
+        property bool hovered: false
+        signal clicked()
 
         Layout.fillWidth: true
-        implicitHeight: rowRow.implicitHeight + AppTheme.paddingBase * 2
+        Layout.preferredHeight: 32
         radius: AppTheme.radiusSmall
-        color: checked ? Qt.alpha(AppTheme.accent, 0.14)
-             : ma.containsMouse ? AppTheme.surface
-             : Qt.alpha(AppTheme.fg, 0.03)
+        color: btn.hovered
+            ? (btn.danger ? Qt.alpha(AppTheme.critical, 0.16)
+               : btn.accent ? Qt.alpha(AppTheme.accent, 0.26)
+               : AppTheme.surface)
+            : (btn.accent ? Qt.alpha(AppTheme.accent, 0.16)
+               : Qt.alpha(AppTheme.fg, 0.04))
         border.width: 1
-        border.color: checked ? Qt.alpha(AppTheme.accent, 0.5) : Qt.alpha(AppTheme.fg, 0.08)
+        border.color: btn.accent
+            ? Qt.alpha(AppTheme.accent, 0.55)
+            : btn.danger && btn.hovered
+                ? Qt.alpha(AppTheme.critical, 0.55)
+                : Qt.alpha(AppTheme.fg, 0.10)
+
+        Behavior on color { ColorAnimation { duration: 130 } }
+        Behavior on border.color { ColorAnimation { duration: 130 } }
+
+        RowLayout {
+            anchors.centerIn: parent
+            spacing: AppTheme.paddingSmall
+
+            Text {
+                text: btn.icon
+                font.family: AppTheme.fontMono
+                font.pixelSize: AppTheme.fontSmall
+                color: btn.danger && btn.hovered ? AppTheme.critical
+                     : btn.accent ? AppTheme.accent
+                     : AppTheme.textSecondary
+            }
+
+            Text {
+                text: btn.label
+                font.family: AppTheme.fontLayout
+                font.pixelSize: AppTheme.fontSmall
+                font.weight: Font.Bold
+                color: btn.danger && btn.hovered ? AppTheme.critical
+                     : btn.accent ? AppTheme.accent
+                     : AppTheme.fg
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onEntered: btn.hovered = true
+            onExited: btn.hovered = false
+            onClicked: btn.clicked()
+        }
+    }
+
+    // ── Tarjeta de componente ────────────────────────────────────────────
+    component ComponentCard: Rectangle {
+        id: card
+        property string title: ""
+        property string description: ""
+        property string icon: ""
+        property bool active: false
+        property bool hasConfig: false
+        property int configSection: 0
+        property bool hovered: false
+        signal toggleRequested()
+        signal configRequested()
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: 122
+        radius: AppTheme.radiusSmall
+        color: card.active
+            ? Qt.alpha(AppTheme.accent, 0.10)
+            : card.hovered ? Qt.alpha(AppTheme.fg, 0.055)
+            : Qt.alpha(AppTheme.fg, 0.025)
+        border.width: 1
+        border.color: card.active
+            ? Qt.alpha(AppTheme.accent, 0.42)
+            : Qt.alpha(AppTheme.fg, 0.08)
 
         Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
         Behavior on border.color { ColorAnimation { duration: 150 } }
 
-        RowLayout {
-            id: rowRow
+        ColumnLayout {
             anchors.fill: parent
-            anchors.margins: AppTheme.paddingBase
-            spacing: AppTheme.paddingBase
+            anchors.margins: AppTheme.paddingBase + 2
+            spacing: AppTheme.paddingSmall + 2
 
-            Text {
-                text: row.icon
-                font.family: AppTheme.fontMono
-                font.pixelSize: AppTheme.fontLarge
-                color: row.activeColor
-
-                Behavior on color { ColorAnimation { duration: 150 } }
-            }
-
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
-                text: row.label
-                font.family: AppTheme.fontLayout
-                font.pixelSize: AppTheme.fontBase
-                font.weight: Font.Bold
-                color: checked ? AppTheme.fg : AppTheme.textSecondary
-
-                Behavior on color { ColorAnimation { duration: 150 } }
-            }
-
-            // Switch on/off
-            Rectangle {
-                Layout.preferredWidth: 44
-                Layout.preferredHeight: 24
-                radius: height / 2
-                color: checked ? Qt.alpha(row.activeColor, 0.85) : Qt.alpha(AppTheme.fg, 0.12)
-                border.width: 1
-                border.color: checked ? row.activeColor : Qt.alpha(AppTheme.fg, 0.2)
-
-                Behavior on color { ColorAnimation { duration: 150 } }
-                Behavior on border.color { ColorAnimation { duration: 150 } }
+                spacing: AppTheme.paddingBase
 
                 Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.leftMargin: checked ? parent.width - height - 2 : 2
-                    width: 20
-                    height: 20
-                    radius: height / 2
-                    color: "#ffffff"
+                    Layout.preferredWidth: 38
+                    Layout.preferredHeight: 38
+                    radius: AppTheme.radiusSmall
+                    color: card.active
+                        ? Qt.alpha(AppTheme.accent, 0.18)
+                        : Qt.alpha(AppTheme.fg, 0.06)
+                    border.width: 1
+                    border.color: card.active
+                        ? Qt.alpha(AppTheme.accent, 0.38)
+                        : Qt.alpha(AppTheme.fg, 0.08)
 
-                    Behavior on anchors.leftMargin { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    Text {
+                        anchors.centerIn: parent
+                        text: card.icon
+                        font.family: AppTheme.fontMono
+                        font.pixelSize: AppTheme.fontLarge
+                        color: card.active ? AppTheme.accent : AppTheme.textSecondary
+
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    spacing: 1
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: AppTheme.paddingSmall
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: card.title
+                            elide: Text.ElideRight
+                            font.family: AppTheme.fontLayout
+                            font.pixelSize: AppTheme.fontBase
+                            font.weight: Font.Bold
+                            color: card.active ? AppTheme.fg : AppTheme.textSecondary
+
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: stateRow.implicitWidth + 12
+                            Layout.preferredHeight: 20
+                            radius: height / 2
+                            color: card.active
+                                ? Qt.alpha(AppTheme.success, 0.14)
+                                : Qt.alpha(AppTheme.fg, 0.06)
+
+                            RowLayout {
+                                id: stateRow
+                                anchors.centerIn: parent
+                                spacing: 4
+
+                                Rectangle {
+                                    Layout.preferredWidth: 6
+                                    Layout.preferredHeight: 6
+                                    radius: 3
+                                    color: card.active ? AppTheme.success : AppTheme.textTertiary
+                                }
+
+                                Text {
+                                    text: card.active ? "Activo" : "Inactivo"
+                                    font.family: AppTheme.fontLayout
+                                    font.pixelSize: AppTheme.fontTiny
+                                    font.weight: Font.Bold
+                                    color: card.active ? AppTheme.success : AppTheme.textTertiary
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: card.description
+                        elide: Text.ElideRight
+                        font.family: AppTheme.fontLayout
+                        font.pixelSize: AppTheme.fontSmall
+                        color: AppTheme.textTertiary
+                    }
+                }
+            }
+
+            Item { Layout.fillHeight: true }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: AppTheme.paddingSmall
+
+                ActionButton {
+                    label: card.active ? "Desactivar" : "Activar"
+                    icon: card.active
+                        ? String.fromCodePoint(0xf011) // apagar
+                        : String.fromCodePoint(0xf011) // encender
+                    accent: !card.active
+                    danger: card.active
+                    onClicked: card.toggleRequested()
+                }
+
+                ActionButton {
+                    visible: card.hasConfig
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 112
+                    label: "Configurar"
+                    icon: String.fromCodePoint(0xf013)
+                    onClicked: card.configRequested()
                 }
             }
         }
 
         MouseArea {
-            id: ma
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: { if (row.onToggled) row.onToggled() }
+            acceptedButtons: Qt.NoButton
+            onEntered: card.hovered = true
+            onExited: card.hovered = false
         }
     }
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: AppTheme.paddingSmall
+        spacing: AppTheme.paddingBase
 
-        ToggleRow {
-            label: "Bar"
-            icon: String.fromCodePoint(0xf0c9) // hamburguesa/menú
-            checked: ControlState.barEnabled
-            onToggled: () => { ControlState.barEnabled = !ControlState.barEnabled }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: AppTheme.paddingBase
+            rowSpacing: AppTheme.paddingBase
+
+            ComponentCard {
+                title: "Bar"
+                description: "Barra superior con módulos y estado"
+                icon: String.fromCodePoint(0xf0c9)
+                active: ControlState.barEnabled
+                onToggleRequested: ControlState.barEnabled = !ControlState.barEnabled
+            }
+
+            ComponentCard {
+                title: "Overview"
+                description: "Vista general de ventanas y espacios"
+                icon: String.fromCodePoint(0xf009)
+                active: ControlState.overviewEnabled
+                onToggleRequested: ControlState.overviewEnabled = !ControlState.overviewEnabled
+            }
+
+            ComponentCard {
+                title: "Wallpapers"
+                description: "Selector de fondos y engranajes"
+                icon: String.fromCodePoint(0xf03e)
+                active: ControlState.wallpapersEnabled
+                onToggleRequested: ControlState.wallpapersEnabled = !ControlState.wallpapersEnabled
+            }
+
+            ComponentCard {
+                title: "Launcher"
+                description: "Lanzador de aplicaciones"
+                icon: String.fromCodePoint(0xf013)
+                active: ControlState.launcherEnabled
+                onToggleRequested: ControlState.launcherEnabled = !ControlState.launcherEnabled
+            }
+
+            ComponentCard {
+                title: "Activate"
+                description: "Marca de agua «Activar Linux»"
+                icon: String.fromCodePoint(0xf305)
+                active: ControlState.activateEnabled
+                onToggleRequested: ControlState.activateEnabled = !ControlState.activateEnabled
+            }
+
+            ComponentCard {
+                title: "Visualizer"
+                description: "Visualizador de audio en la barra"
+                icon: String.fromCodePoint(0xf145)
+                active: ControlState.visualizerEnabled
+                onToggleRequested: ControlState.visualizerEnabled = !ControlState.visualizerEnabled
+            }
+
+            ComponentCard {
+                title: "Notificaciones"
+                description: "Toasts, No molestar e historial"
+                icon: String.fromCodePoint(0xf0f3)
+                active: ControlState.notificationsEnabled
+                hasConfig: true
+                configSection: 3
+                onToggleRequested: ControlState.notificationsEnabled = !ControlState.notificationsEnabled
+                onConfigRequested: ControlState.setSection(3)
+            }
+
+            ComponentCard {
+                title: "Portapapeles"
+                description: "Historial de copias y búsqueda"
+                icon: String.fromCodePoint(0xf0c5)
+                active: ControlState.clipboardEnabled
+                onToggleRequested: ControlState.clipboardEnabled = !ControlState.clipboardEnabled
+            }
         }
 
-        ToggleRow {
-            label: "Overview"
-            icon: String.fromCodePoint(0xf009) // cuadrícula
-            checked: ControlState.overviewEnabled
-            onToggled: () => { ControlState.overviewEnabled = !ControlState.overviewEnabled }
-        }
-
-        ToggleRow {
-            label: "Wallpapers"
-            icon: String.fromCodePoint(0xf03e) // imagen
-            checked: ControlState.wallpapersEnabled
-            onToggled: () => { ControlState.wallpapersEnabled = !ControlState.wallpapersEnabled }
-        }
-
-        ToggleRow {
-            label: "Launcher"
-            icon: String.fromCodePoint(0xf013) // engranaje
-            checked: ControlState.launcherEnabled
-            onToggled: () => { ControlState.launcherEnabled = !ControlState.launcherEnabled }
-        }
-
-        ToggleRow {
-            label: "Activate"
-            icon: String.fromCodePoint(0xf305) // marcar/activar
-            checked: ControlState.activateEnabled
-            onToggled: () => { ControlState.activateEnabled = !ControlState.activateEnabled }
-        }
-
-        ToggleRow {
-            label: "Visualizer"
-            icon: String.fromCodePoint(0xf145) // ondas/audio
-            checked: ControlState.visualizerEnabled
-            onToggled: () => { ControlState.visualizerEnabled = !ControlState.visualizerEnabled }
-        }
-
-        ToggleRow {
-            label: "Notificaciones"
-            icon: String.fromCodePoint(0xf0f3) // campana
-            checked: ControlState.notificationsEnabled
-            onToggled: () => { ControlState.notificationsEnabled = !ControlState.notificationsEnabled }
-        }
-
-        ToggleRow {
-            label: "Portapapeles"
-            icon: String.fromCodePoint(0xf0c5) // portapapeles
-            checked: ControlState.clipboardEnabled
-            onToggled: () => { ControlState.clipboardEnabled = !ControlState.clipboardEnabled }
-        }
-
-        // Espaciador para mantener el contenido arriba.
         Item { Layout.fillHeight: true }
 
         RowLayout {
