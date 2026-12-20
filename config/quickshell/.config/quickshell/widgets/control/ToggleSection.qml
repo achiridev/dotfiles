@@ -301,7 +301,7 @@ Item {
                 hasConfig: true
                 configSection: 3
                 onToggleRequested: ControlState.notificationsEnabled = !ControlState.notificationsEnabled
-                onConfigRequested: ControlState.setSection(3)
+                onConfigRequested: ControlState.setSection(5)
             }
 
             ComponentCard {

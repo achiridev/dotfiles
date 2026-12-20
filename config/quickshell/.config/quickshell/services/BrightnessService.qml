@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 import qs.globals
+import qs.services
 
 // Brillo de pantalla (brightnessctl / sysfs) y teclado Acer RGB
 // (facer_rgb.py del módulo acer-predator-turbo-and-rgb-keyboard-linux-module).
@@ -165,6 +166,108 @@ Singleton {
         { r: 120, g: 150, b: 255 },
     ]
 
+    // ---- Persistencia y sincronización con Wallust ----
+    // SettingsService guarda la última configuración aplicada (el módulo no
+    // tiene read-back). El archivo de Wallust se vigila para reflejar los
+    // colores cuando un tema recolorea el teclado desde el pipeline externo.
+    property bool __kbdStateRestored: false
+    property bool __kbdWallustPrimed: false
+
+    property FileView wallustKeyboardFile: FileView {
+        path: "file://" + Quickshell.env("HOME") + "/.cache/wallust/keyboard-colors"
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            // La primera carga es la foto inicial: no debe pisar el estado
+            // restaurado desde SettingsService. Las siguientes sí son
+            // escrituras de Wallust (aplicar tema/fondo).
+            if (!root.__kbdWallustPrimed) {
+                root.__kbdWallustPrimed = true
+                return
+            }
+            root._syncKeyboardFromWallust()
+        }
+    }
+
+    function __clampInt(value, min, max, fallback) {
+        const n = Number(value)
+        if (!Number.isFinite(n)) return fallback
+        return Math.max(min, Math.min(max, Math.round(n)))
+    }
+
+    function __cloneColor(c) {
+        return { r: c.r, g: c.g, b: c.b }
+    }
+
+    function _restoreKeyboardState() {
+        if (root.__kbdStateRestored || !SettingsService.ready) return
+        root.__kbdStateRestored = true
+
+        root.keyboardBrightness = root.__clampInt(SettingsService.keyboardBrightness, 0, 100, 100)
+        root.keyboardMode = root.__clampInt(SettingsService.keyboardMode, 0, 5, 0)
+        root.keyboardSpeed = root.__clampInt(SettingsService.keyboardSpeed, 0, 255, 4)
+        root.keyboardZone = root.__clampInt(SettingsService.keyboardZone, 1, 4, 1)
+        root.keyboardRed = root.__clampInt(SettingsService.keyboardRed, 0, 255, 120)
+        root.keyboardGreen = root.__clampInt(SettingsService.keyboardGreen, 0, 255, 150)
+        root.keyboardBlue = root.__clampInt(SettingsService.keyboardBlue, 0, 255, 255)
+
+        const stored = SettingsService.keyboardZoneColors
+        const defaults = [
+            { r: 120, g: 150, b: 255 },
+            { r: 120, g: 150, b: 255 },
+            { r: 120, g: 150, b: 255 },
+            { r: 120, g: 150, b: 255 },
+        ]
+        const colors = []
+        for (let i = 0; i < 4; ++i) {
+            const c = stored && stored[i] ? stored[i] : defaults[i]
+            colors.push({
+                r: root.__clampInt(c.r, 0, 255, defaults[i].r),
+                g: root.__clampInt(c.g, 0, 255, defaults[i].g),
+                b: root.__clampInt(c.b, 0, 255, defaults[i].b),
+            })
+        }
+        root.keyboardZoneColors = colors
+    }
+
+    function _persistKeyboard() {
+        if (!SettingsService.ready) return
+        SettingsService.keyboardBrightness = root.keyboardBrightness
+        SettingsService.keyboardMode = root.keyboardMode
+        SettingsService.keyboardSpeed = root.keyboardSpeed
+        SettingsService.keyboardZone = root.keyboardZone
+        SettingsService.keyboardRed = root.keyboardRed
+        SettingsService.keyboardGreen = root.keyboardGreen
+        SettingsService.keyboardBlue = root.keyboardBlue
+        SettingsService.keyboardZoneColors = root.keyboardZoneColors.map(c => ({
+            r: c.r, g: c.g, b: c.b
+        }))
+        SettingsService.scheduleSave()
+    }
+
+    function _syncKeyboardFromWallust() {
+        const text = root.wallustKeyboardFile.text()
+        const matches = text.match(/#[0-9a-fA-F]{6}/g) || []
+        if (matches.length < 4) return
+
+        const colors = matches.slice(0, 4).map(hex => ({
+            r: parseInt(hex.slice(1, 3), 16),
+            g: parseInt(hex.slice(3, 5), 16),
+            b: parseInt(hex.slice(5, 7), 16),
+        }))
+        // wallust-keyboard.sh aplica siempre modo estático (-m 0).
+        root.keyboardMode = 0
+        root.keyboardZoneColors = colors
+        const idx = Math.max(0, Math.min(3, root.keyboardZone - 1))
+        const c = colors[idx]
+        root.keyboardRed = c.r
+        root.keyboardGreen = c.g
+        root.keyboardBlue = c.b
+        root._persistKeyboard()
+    }
+
     readonly property var keyboardModeNames: [
         "Estático", "Respiración", "Neón", "Ola", "Shifting", "Zoom"
     ]
@@ -204,7 +307,10 @@ Singleton {
         }
     }
 
-    function __kbdCommandArgs(zone) {
+    function __kbdCommandArgs(zone, r, g, b) {
+        const cr = r !== undefined ? r : root.keyboardRed
+        const cg = g !== undefined ? g : root.keyboardGreen
+        const cb = b !== undefined ? b : root.keyboardBlue
         return [
             "python3",
             root.__expand(root.rgbScript),
@@ -212,9 +318,9 @@ Singleton {
             "-s", String(root.keyboardSpeed),
             "-b", String(root.keyboardBrightness),
             "-z", String(zone !== undefined ? zone : root.keyboardZone),
-            "-cR", String(root.keyboardRed),
-            "-cG", String(root.keyboardGreen),
-            "-cB", String(root.keyboardBlue),
+            "-cR", String(cr),
+            "-cG", String(cg),
+            "-cB", String(cb),
         ]
     }
 
@@ -236,6 +342,17 @@ Singleton {
         listProcess.running = false
         listProcess.command = ["brightnessctl", "-l"]
         listProcess.running = true
+
+        // SettingsService carga de forma asíncrona; si ya está listo, restaura.
+        root._restoreKeyboardState()
+    }
+
+    // La carga de settings.json puede terminar después de Component.onCompleted.
+    Connections {
+        target: SettingsService
+        function onReadyChanged() {
+            if (SettingsService.ready) root._restoreKeyboardState()
+        }
     }
 
     function __expand(str) {
@@ -250,15 +367,65 @@ Singleton {
 
     function applyKeyboardAllZones() {
         if (!root.keyboardAvailable) return
-        // Aplica el color actual a las 4 zonas de izquierda a derecha.
+        // Aplica el color actual a las 4 zonas y deja el estado local coherente.
+        root.keyboardMode = 0
+        const c = { r: root.keyboardRed, g: root.keyboardGreen, b: root.keyboardBlue }
+        root.keyboardZoneColors = [c, root.__cloneColor(c), root.__cloneColor(c), root.__cloneColor(c)]
         const zones = [1, 2, 3, 4].map(z => root.__kbdCommandArgs(z))
         root.__kbdQueue = zones
         root.__runKbdCommand()
+        root._persistKeyboard()
+    }
+
+    // Aplica a cada zona su color guardado (modo estático).
+    function applyZoneColors() {
+        if (!root.keyboardAvailable) return
+        root.keyboardMode = 0
+        const zones = [1, 2, 3, 4].map(z => {
+            const c = root.keyboardZoneColors[z - 1]
+            return root.__kbdCommandArgs(z, c.r, c.g, c.b)
+        })
+        root.__kbdQueue = zones
+        root.__runKbdCommand()
+        root._persistKeyboard()
+    }
+
+    // Toma color9..color12 de la paleta activa y los reparte por las 4 zonas.
+    function applySystemPaletteToZones() {
+        if (!root.keyboardAvailable) return
+        const palette = [AppTheme.color9, AppTheme.color10, AppTheme.color11, AppTheme.color12]
+        const colors = palette.map(c => ({
+            r: Math.round(c.r * 255),
+            g: Math.round(c.g * 255),
+            b: Math.round(c.b * 255),
+        }))
+        root.keyboardMode = 0
+        root.keyboardZoneColors = colors
+        const idx = Math.max(0, Math.min(3, root.keyboardZone - 1))
+        const c = colors[idx]
+        root.keyboardRed = c.r
+        root.keyboardGreen = c.g
+        root.keyboardBlue = c.b
+        root.applyZoneColors()
+    }
+
+    function resetKeyboard() {
+        root.keyboardBrightness = 100
+        root.keyboardMode = 0
+        root.keyboardSpeed = 4
+        root.keyboardZone = 1
+        root.keyboardRed = 120
+        root.keyboardGreen = 150
+        root.keyboardBlue = 255
+        const c = { r: 120, g: 150, b: 255 }
+        root.keyboardZoneColors = [c, root.__cloneColor(c), root.__cloneColor(c), root.__cloneColor(c)]
+        root.applyZoneColors()
     }
 
     function setKeyboardBrightness(v) {
         root.keyboardBrightness = Math.max(0, Math.min(100, Math.round(v)))
         root.applyKeyboard()
+        root._persistKeyboard()
     }
 
     function increaseKeyboardBrightness(step) {
@@ -278,6 +445,7 @@ Singleton {
             root.__storeActiveZoneColor()
         }
         root.applyKeyboard()
+        root._persistKeyboard()
     }
 
     function __storeActiveZoneColor() {
@@ -294,11 +462,13 @@ Singleton {
             root.__storeActiveZoneColor()
         }
         root.applyKeyboard()
+        root._persistKeyboard()
     }
 
     function setKeyboardSpeed(s) {
         root.keyboardSpeed = Math.max(0, Math.min(255, Math.round(s)))
         root.applyKeyboard()
+        root._persistKeyboard()
     }
 
     function setKeyboardZone(z) {
@@ -313,6 +483,7 @@ Singleton {
             root.keyboardBlue = c.b
         }
         root.keyboardZone = z
+        root._persistKeyboard()
     }
 
     function keyboardZoneColor(z) {

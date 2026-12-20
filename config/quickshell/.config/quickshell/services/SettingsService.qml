@@ -59,6 +59,23 @@ Singleton {
     property real lockSoundVolume: 0.35
     property bool lockCornerGears: true
 
+    // ---- Teclado RGB (Acer) ----
+    // El módulo no expone lectura de estado; estos valores son la última
+    // configuración aplicada desde Quickshell y se restauran al reiniciar.
+    property int keyboardBrightness: 100
+    property int keyboardMode: 0
+    property int keyboardSpeed: 4
+    property int keyboardZone: 1
+    property int keyboardRed: 120
+    property int keyboardGreen: 150
+    property int keyboardBlue: 255
+    property var keyboardZoneColors: [
+        { r: 120, g: 150, b: 255 },
+        { r: 120, g: 150, b: 255 },
+        { r: 120, g: 150, b: 255 },
+        { r: 120, g: 150, b: 255 }
+    ]
+
     // Claves a persistir. Se usa para leer y escribir sin repetir la lista
     // nueve veces; las propiedades de arriba son la declaración real de cada
     // ajuste.
@@ -86,7 +103,15 @@ Singleton {
         "lockShowSystem",
         "lockSoundEnabled",
         "lockSoundVolume",
-        "lockCornerGears"
+        "lockCornerGears",
+        "keyboardBrightness",
+        "keyboardMode",
+        "keyboardSpeed",
+        "keyboardZone",
+        "keyboardRed",
+        "keyboardGreen",
+        "keyboardBlue",
+        "keyboardZoneColors"
     ]
 
     // ============================================================
@@ -238,4 +263,12 @@ Singleton {
     onLockSoundEnabledChanged: _onChanged()
     onLockSoundVolumeChanged: _onChanged()
     onLockCornerGearsChanged: _onChanged()
+    onKeyboardBrightnessChanged: _onChanged()
+    onKeyboardModeChanged: _onChanged()
+    onKeyboardSpeedChanged: _onChanged()
+    onKeyboardZoneChanged: _onChanged()
+    onKeyboardRedChanged: _onChanged()
+    onKeyboardGreenChanged: _onChanged()
+    onKeyboardBlueChanged: _onChanged()
+    onKeyboardZoneColorsChanged: _onChanged()
 }

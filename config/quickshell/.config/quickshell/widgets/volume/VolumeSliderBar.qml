@@ -18,12 +18,12 @@ Item {
 
     signal moved(real value)
 
-    implicitHeight: 22
+    implicitHeight: 24
 
     // -1 = no arrastrando. Durante el drag mostramos el valor local sin pisar
     // el binding `value:` (escribirlo rompía el enlace de forma permanente).
     property real dragRatio: -1
-
+    readonly property bool dragging: drag.pressed
     readonly property real displayedValue: root.dragRatio >= 0
         ? root.valueForX(root.dragRatio * root.width)
         : root.value
@@ -57,8 +57,11 @@ Item {
             radius: height / 2
             color: root.fillColor
 
+            // Sin animación durante el arrastre: el relleno sigue al cursor
+            // al instante. Solo se anima cuando cambia el valor externo.
             Behavior on width {
-                NumberAnimation { duration: 80; easing.type: Easing.OutCubic }
+                enabled: !root.dragging
+                NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
             }
         }
     }
@@ -77,7 +80,8 @@ Item {
         scale: (hover.hovered || drag.pressed) ? 1.25 : 1.0
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         Behavior on x {
-            NumberAnimation { duration: 80; easing.type: Easing.OutCubic }
+            enabled: !root.dragging
+            NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
         }
     }
 
@@ -89,6 +93,9 @@ Item {
         id: drag
         anchors.fill: parent
         enabled: root.enabled
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: Qt.PointingHandCursor
 
         function updateFromX(x) {
             const r = Math.max(0, Math.min(1, x / root.width));

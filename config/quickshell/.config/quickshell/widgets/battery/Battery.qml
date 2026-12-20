@@ -71,7 +71,7 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: ControlState.openSection(2)
+        onClicked: ControlState.openSection(4)
     }
 }
 

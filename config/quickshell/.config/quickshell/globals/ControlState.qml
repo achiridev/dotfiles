@@ -42,8 +42,9 @@ Singleton {
     // NAVEGACIÓN DE SECCIONES DEL PANEL DE CONTROL
     // El panel es un centro de control con varias secciones; solo se
     // muestra una a la vez (StackLayout en ControlPanel). Índices:
-    //   0 = Componentes  1 = Colores (Wallust)  2 = Energía
-    //   3 = Notificaciones  4 = Bloqueo (bóveda mecánica)
+    //   0 = Componentes  1 = Colores (Wallust)  2 = Audio
+    //   3 = Teclado (Acer RGB)  4 = Energía
+    //   5 = Notificaciones  6 = Bloqueo (bóveda mecánica)
     // ============================================================
     property int panelSection: 0
 
@@ -53,6 +54,11 @@ Singleton {
         root.openPanel()
     }
     function setSection(index) { root.panelSection = index }
+
+    // Atajos semánticos para no repetir índices en la UI.
+    function openColors() { root.openSection(1) }
+    function openAudio() { root.openSection(2) }
+    function openKeyboard() { root.openSection(3) }
 
     // Modo previo de la marca de agua "Activar Linux": al desactivar Activate
     // se fuerza activateMode=0 y se guarda el anterior para restaurarlo al

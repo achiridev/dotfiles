@@ -4,9 +4,11 @@
 // por un rail lateral de iconos:
 //   0 = Componentes de Quickshell (toggles)
 //   1 = Colores/Wallust (temas + acento + paleta)
-//   2 = Energía (modos de energía + estado del sistema)
-//   3 = Notificaciones
-//   4 = Bloqueo (bóveda mecánica: fondo, estética, sonido y preview)
+//   2 = Audio (salida, entrada, apps)
+//   3 = Teclado Acer RGB (brillo, modos, color, zonas)
+//   4 = Energía (modos de energía + estado del sistema)
+//   5 = Notificaciones
+//   6 = Bloqueo (bóveda mecánica: fondo, estética, sonido y preview)
 // Cada sección es un widget independiente en widgets/control/. El panel es
 // PERMANENTE: no se auto-desactiva ni se cierra por foco.
 import QtQuick
@@ -33,6 +35,8 @@ FloatingWindow {
     readonly property var sections: [
         { icon: String.fromCodePoint(0xf0c9), label: "Componentes" },
         { icon: String.fromCodePoint(0xf1fc), label: "Colores" },   // pincel/paleta
+        { icon: String.fromCodePoint(0xf028), label: "Audio" },     // altavoz
+        { icon: String.fromCodePoint(0xf11c), label: "Teclado" },   // teclado RGB
         { icon: String.fromCodePoint(0xf0e7), label: "Energía" },
         { icon: String.fromCodePoint(0xf0f3), label: "Notificaciones" },
         { icon: String.fromCodePoint(0xf023), label: "Bloqueo" }
@@ -50,7 +54,7 @@ FloatingWindow {
     // Activa la lectura de modos de BatteryService y las estadísticas detalla-
     // das (EPP, frecuencias, núcleos, nvidia-smi) solo mientras la sección de
     // Energía está visible: polling bajo demanda, coste cero en reposo.
-    readonly property bool energyActive: shown && currentSection === 2
+    readonly property bool energyActive: shown && currentSection === 4
     onEnergyActiveChanged: {
         BatteryService.detailMode = energyActive
         SystemStatsService.detailStatsRequest = energyActive
@@ -265,14 +269,22 @@ FloatingWindow {
                     }
                     Loader {
                         active: panel.currentSection === 2
-                        sourceComponent: EnergySection {}
+                        sourceComponent: AudioSection {}
                     }
                     Loader {
                         active: panel.currentSection === 3
-                        sourceComponent: NotificationsSection {}
+                        sourceComponent: KeyboardSection {}
                     }
                     Loader {
                         active: panel.currentSection === 4
+                        sourceComponent: EnergySection {}
+                    }
+                    Loader {
+                        active: panel.currentSection === 5
+                        sourceComponent: NotificationsSection {}
+                    }
+                    Loader {
+                        active: panel.currentSection === 6
                         sourceComponent: LockSection {}
                     }
                 }
