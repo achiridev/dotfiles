@@ -61,6 +61,7 @@ hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("~/.local/bin/wallpaper.sh ne
 
 -- Panel de control de componentes de Quickshell (abrir/cerrar)
 hl.bind(mainMod .. " + CTRL + SPACE", hl.dsp.exec_cmd("quickshell ipc call control toggle"))
+hl.bind("XF86Launch1", hl.dsp.exec_cmd("quickshell ipc call control toggle"))
 
 
 ----------------------------------------------------------------------------
