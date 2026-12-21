@@ -68,6 +68,16 @@ Singleton {
     // inicial se hace desde onOverviewOpenChanged (carga cold start al abrir).
     readonly property bool enabled: OverviewService.overviewOpen
 
+    // Cold start: este singleton se instancia cuando el Overview se abre por
+    // primera vez, después de que overviewOpen ya cambió. Cargamos los datos
+    // iniciales aquí para que la primera apertura no salga vacía.
+    Component.onCompleted: {
+        if (OverviewService.overviewOpen) {
+            root.scheduleUpdates(true, true, true, true)
+            root.flushPendingUpdates()
+        }
+    }
+
     Connections {
         target: OverviewService
 

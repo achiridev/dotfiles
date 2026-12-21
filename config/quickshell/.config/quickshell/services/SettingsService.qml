@@ -44,6 +44,20 @@ Singleton {
     property int historyLimit: 500
     property int toastMaxVisible: 3
 
+    // ---- Overview (SUPER+TAB) ----
+    property bool overviewPreviewsEnabled: true
+    property string overviewPreviewMode: "event"
+    property bool overviewShowSpecialWorkspaces: true
+    property bool overviewHideEmptyRows: true
+    property bool overviewCloseOnFocusLoss: true
+    property bool overviewAnimations: true
+    property bool overviewShowCornerGears: true
+    property bool overviewBlur: true
+    property bool overviewBackdrop: true
+    property real overviewBackdropOpacity: 0.35
+    property real overviewPanelOpacity: 0.92
+    property real overviewWorkspaceOpacity: 0.86
+
     // ---- Bloqueo (pantalla de bóveda) ----
     property real lockBlur: 0.55
     property real lockDim: 0.45
@@ -91,6 +105,18 @@ Singleton {
         "dndEnabled",
         "historyLimit",
         "toastMaxVisible",
+        "overviewPreviewsEnabled",
+        "overviewPreviewMode",
+        "overviewShowSpecialWorkspaces",
+        "overviewHideEmptyRows",
+        "overviewCloseOnFocusLoss",
+        "overviewAnimations",
+        "overviewShowCornerGears",
+        "overviewBlur",
+        "overviewBackdrop",
+        "overviewBackdropOpacity",
+        "overviewPanelOpacity",
+        "overviewWorkspaceOpacity",
         "lockBlur",
         "lockDim",
         "lockVignette",
@@ -250,6 +276,18 @@ Singleton {
     onDndEnabledChanged: _onChanged()
     onHistoryLimitChanged: _onChanged()
     onToastMaxVisibleChanged: _onChanged()
+    onOverviewPreviewsEnabledChanged: _onChanged()
+    onOverviewPreviewModeChanged: _onChanged()
+    onOverviewShowSpecialWorkspacesChanged: _onChanged()
+    onOverviewHideEmptyRowsChanged: _onChanged()
+    onOverviewCloseOnFocusLossChanged: _onChanged()
+    onOverviewAnimationsChanged: _onChanged()
+    onOverviewShowCornerGearsChanged: _onChanged()
+    onOverviewBlurChanged: _onChanged()
+    onOverviewBackdropChanged: _onChanged()
+    onOverviewBackdropOpacityChanged: _onChanged()
+    onOverviewPanelOpacityChanged: _onChanged()
+    onOverviewWorkspaceOpacityChanged: _onChanged()
     onLockBlurChanged: _onChanged()
     onLockDimChanged: _onChanged()
     onLockVignetteChanged: _onChanged()

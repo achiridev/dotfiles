@@ -1,9 +1,8 @@
 // windows/overview/Overview.qml
 // Ventana del workspace overview: un PanelWindow fullscreen por monitor con
 // backdrop, blur (layerrule "overview-blur"), captura exclusiva del foco de
-// teclado, cierre por Esc/Enter/click-fuera/pérdida de foco y navegación por
-// teclado (flechas, hjkl y números).
-// Adaptado de Shanu-Kumawat/quickshell-overview (modules/overview/Overview.qml).
+// teclado, cierre por Esc/Enter/click-fuera/pérdida de foco y reenvío de
+// teclado al OverviewWidget.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -32,6 +31,11 @@ Scope {
             property bool backdropEnabled: AppTheme.overviewBackdrop
             property real backdropOpacity: Math.max(0, Math.min(1, AppTheme.overviewBackdropOpacity))
             property bool closeOnFocusLoss: AppTheme.overviewCloseOnFocusLoss
+            property real fitScale: Math.min(
+                1,
+                Math.max(0.25, (root.width - 24) / Math.max(1, fitHost.width)),
+                Math.max(0.25, (root.height - 24) / Math.max(1, fitHost.height))
+            )
 
             screen: modelData
             visible: OverviewService.overviewOpen
@@ -56,8 +60,9 @@ Scope {
                 property bool canBeActive: root.monitorIsFocused
                 active: false
                 onCleared: () => {
-                    // Solo el monitor dueño del grab puede cerrar el overview.
-                    if (root.closeOnFocusLoss && !active && canBeActive)
+                    // Solo el monitor dueño del grab puede cerrar el overview,
+                    // y nunca a mitad de un drag.
+                    if (root.closeOnFocusLoss && !active && canBeActive && !OverviewService.interacting)
                         OverviewService.close()
                 }
             }
@@ -67,9 +72,25 @@ Scope {
 
                 function onOverviewOpenChanged() {
                     if (OverviewService.overviewOpen) {
-                        delayedGrabTimer.start()
+                        delayedGrabTimer.restart()
+                        if (AppTheme.overviewAnimations) {
+                            animHost.opacity = 0
+                            animHost.scale = 0.97
+                            openAnim.restart()
+                        } else {
+                            openAnim.stop()
+                            animHost.opacity = 1
+                            animHost.scale = 1
+                        }
+                        Qt.callLater(() => {
+                            if (OverviewService.overviewOpen)
+                                keyHandler.forceActiveFocus()
+                        })
                     } else {
+                        openAnim.stop()
                         grab.active = false
+                        animHost.opacity = 0
+                        animHost.scale = 0.97
                     }
                 }
             }
@@ -95,9 +116,28 @@ Scope {
                 interval: AppTheme.overviewRaceConditionDelay
                 repeat: false
                 onTriggered: {
-                    if (!grab.canBeActive)
+                    if (!OverviewService.overviewOpen || !grab.canBeActive)
                         return
-                    grab.active = OverviewService.overviewOpen
+                    grab.active = true
+                    keyHandler.forceActiveFocus()
+                }
+            }
+
+            ParallelAnimation {
+                id: openAnim
+                NumberAnimation {
+                    target: animHost
+                    property: "opacity"
+                    to: 1
+                    duration: 160
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: animHost
+                    property: "scale"
+                    to: 1
+                    duration: 160
+                    easing.type: Easing.OutCubic
                 }
             }
 
@@ -127,86 +167,64 @@ Scope {
                     id: outsideClickCatcher
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                    enabled: root.closeOnFocusLoss && OverviewService.overviewOpen
+                    enabled: root.closeOnFocusLoss && OverviewService.overviewOpen && !OverviewService.interacting
                     z: 0
                     onPressed: mouse => {
+                        if (OverviewService.interacting) {
+                            mouse.accepted = true
+                            return
+                        }
                         OverviewService.close()
                         mouse.accepted = true
                     }
                 }
 
                 Keys.onPressed: event => {
-                    // Cerrar con Escape o Enter.
-                    if (event.key === Qt.Key_Escape || event.key === Qt.Key_Return) {
+                    if (!OverviewService.overviewOpen) {
+                        event.accepted = false
+                        return
+                    }
+                    if (overviewLoader.item && overviewLoader.item.handleKey(event)) {
+                        event.accepted = true
+                        return
+                    }
+                    if (event.key === Qt.Key_Escape) {
                         OverviewService.close()
                         event.accepted = true
                         return
                     }
-
-                    const isArrow = event.key === Qt.Key_Left || event.key === Qt.Key_H ||
-                        event.key === Qt.Key_Right || event.key === Qt.Key_L ||
-                        event.key === Qt.Key_Up || event.key === Qt.Key_K ||
-                        event.key === Qt.Key_Down || event.key === Qt.Key_J
-                    const isNumber = (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) ||
-                        event.key === Qt.Key_0
-                    if (!isArrow && !isNumber)
-                        return
-
-                    const rows = AppTheme.overviewRows
-                    const columns = AppTheme.overviewColumns
-                    const workspacesPerGroup = rows * columns
-                    const currentId = root.monitor?.activeWorkspace?.id ?? 1
-                    const currentGroup = Math.floor((currentId - 1) / workspacesPerGroup)
-                    const minWorkspaceId = currentGroup * workspacesPerGroup + 1
-                    const maxWorkspaceId = minWorkspaceId + workspacesPerGroup - 1
-
-                    const clampedIndex = Math.max(0, Math.min(workspacesPerGroup - 1, currentId - minWorkspaceId))
-                    let targetRow = Math.floor(clampedIndex / columns)
-                    let targetColumn = clampedIndex % columns
-                    let targetId = null
-
-                    // Flechas y hjkl (vim), con wrap en los bordes.
-                    if (event.key === Qt.Key_Left || event.key === Qt.Key_H) {
-                        targetColumn = (targetColumn - 1 + columns) % columns
-                    } else if (event.key === Qt.Key_Right || event.key === Qt.Key_L) {
-                        targetColumn = (targetColumn + 1) % columns
-                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
-                        targetRow = (targetRow - 1 + rows) % rows
-                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
-                        targetRow = (targetRow + 1) % rows
-                    } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
-                        // 1-9 → posición 1-9 dentro del grupo.
-                        const position = event.key - Qt.Key_0
-                        if (position <= workspacesPerGroup)
-                            targetId = minWorkspaceId + position - 1
-                    } else if (event.key === Qt.Key_0) {
-                        // 0 → 10ª posición del grupo.
-                        if (workspacesPerGroup >= 10)
-                            targetId = minWorkspaceId + 9
-                    }
-
-                    if (targetId === null) {
-                        targetId = minWorkspaceId + targetRow * columns + targetColumn
-                    }
-
-                    const clampedTarget = Math.max(minWorkspaceId, Math.min(maxWorkspaceId, targetId))
-                    OverviewService.focusWorkspace(clampedTarget)
-                    event.accepted = true
+                    event.accepted = false
                 }
             }
 
-            ColumnLayout {
+            // Contenedor escalado para que el panel quepa en cualquier monitor.
+            Item {
+                id: fitHost
                 visible: OverviewService.overviewOpen
                 z: 1
                 anchors.centerIn: parent
+                width: overviewLoader.item ? overviewLoader.item.implicitWidth : 0
+                height: overviewLoader.item ? overviewLoader.item.implicitHeight : 0
+                scale: root.fitScale
+                transformOrigin: Item.Center
 
-                // Solo se instancia cuando se abre el overview (evita warnings
-                // de iconos con datos vacíos y trabajo de captura en idle).
-                Loader {
-                    active: OverviewService.overviewOpen
-                    sourceComponent: OverviewWidget {
-                        panelWindow: root
-                        visible: true
+                Item {
+                    id: animHost
+                    anchors.fill: parent
+                    opacity: 0
+                    scale: 0.97
+                    transformOrigin: Item.Center
+
+                    // Solo se instancia cuando se abre el overview (evita warnings
+                    // de iconos con datos vacíos y trabajo de captura en idle).
+                    Loader {
+                        id: overviewLoader
+                        anchors.fill: parent
+                        active: OverviewService.overviewOpen
+                        sourceComponent: OverviewWidget {
+                            panelWindow: root
+                            visible: true
+                        }
                     }
                 }
             }

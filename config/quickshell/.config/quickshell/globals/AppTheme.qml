@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services
 // globals/AppTheme.qml
 pragma Singleton
 
@@ -112,34 +113,48 @@ QtObject {
     readonly property color musicSurface: Qt.alpha(root.bg, 0.5)
     readonly property int musicArtRadius: root.radiusLarge
     // 5. Workspace Overview (SUPER+TAB)
-    // Efectos
-    readonly property bool overviewBlur: true
-    readonly property bool overviewBackdrop: true
-    readonly property real overviewBackdropOpacity: 0.35
-    readonly property bool overviewCloseOnFocusLoss: true
+    // Preferencias configurables: viven en SettingsService y se exponen aquí
+    // con el mismo nombre para conservar los call sites existentes.
+    readonly property bool overviewBlur: SettingsService.overviewBlur
+    readonly property bool overviewBackdrop: SettingsService.overviewBackdrop
+    readonly property real overviewBackdropOpacity: SettingsService.overviewBackdropOpacity
+    readonly property bool overviewCloseOnFocusLoss: SettingsService.overviewCloseOnFocusLoss
+    readonly property bool overviewHideEmptyRows: SettingsService.overviewHideEmptyRows
+    readonly property bool overviewPreviewsEnabled: SettingsService.overviewPreviewsEnabled
+    // "event": recaptura solo cuando cambia una ventana (mucho más liviano que
+    // "live", que mantiene ScreencopyView capturando todas las ventanas a vsync).
+    readonly property string overviewPreviewMode: SettingsService.overviewPreviewMode
+    readonly property bool overviewShowSpecialWorkspaces: SettingsService.overviewShowSpecialWorkspaces
+    readonly property real overviewPanelOpacity: SettingsService.overviewPanelOpacity
+    readonly property real overviewWorkspaceOpacity: SettingsService.overviewWorkspaceOpacity
+    readonly property bool overviewAnimations: SettingsService.overviewAnimations
+    readonly property bool overviewShowCornerGears: SettingsService.overviewShowCornerGears
     // Timing
     readonly property int overviewEventDebounceMs: 40
     readonly property int overviewRaceConditionDelay: 150
+    readonly property int overviewAnimFast: 120
+    readonly property int overviewAnimBase: 180
+    readonly property int overviewAnimGear: 220
     // Grid
     readonly property int overviewRows: 2
     readonly property int overviewColumns: 5
     readonly property real overviewScale: 0.16
     readonly property real overviewSpacing: 5
-    readonly property real overviewPanelPadding: 10
-    readonly property real overviewPanelOpacity: 0.92
-    readonly property real overviewWorkspaceOpacity: 0.86
+    readonly property real overviewPanelPadding: 12
     readonly property real overviewWorkspaceNumberBaseSize: 250
-    readonly property bool overviewHideEmptyRows: true
     // Previews
-    readonly property bool overviewPreviewsEnabled: true
-    // "event": recaptura solo cuando cambia una ventana (mucho más liviano que
-    // "live", que mantiene ScreencopyView capturando todas las ventanas a vsync).
-    readonly property string overviewPreviewMode: "event"
-    readonly property int overviewPreviewRecaptureDelayMs: 60
+    readonly property int overviewPreviewRecaptureDelayMs: 500
     readonly property real overviewIconToWindowRatio: 0.25
     // Special workspaces
-    readonly property bool overviewShowSpecialWorkspaces: true
     readonly property int overviewSpecialColumns: 5
+    // Engranajes del Overview
+    readonly property int overviewTileGearTeeth: 24
+    readonly property real overviewTileGearRatio: 0.055
+    readonly property int overviewSpecialGearTeeth: 12
+    readonly property real overviewSpecialGearSize: 158
+    readonly property real overviewSelectedScale: 1.03
+    readonly property real overviewCornerGearOpacity: 0.16
+    readonly property real overviewBackdropGearOpacity: 0.09
     // 6. Wallpapers picker (Quickshell)
     readonly property int wpWindowWidth: 1280
     readonly property int wpWindowHeight: 680

@@ -1,7 +1,8 @@
 // widgets/overview/OverviewWidget.qml
-// Contenido del workspace overview: grid de workspaces con las ventanas encima,
-// franja de special workspaces, indicador del workspace activo y drag & drop.
-// Adaptado de Shanu-Kumawat/quickshell-overview (modules/overview/OverviewWidget.qml).
+// Contenido del workspace overview: panel mecánico con cabecera de engranaje,
+// cuadrícula 2×5 de placas con engranaje grabado, ventanas encima, franja de
+// special workspaces como mini-engranajes, selección por teclado/rueda y
+// drag & drop.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -17,47 +18,68 @@ Item {
     required property var panelWindow
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
     readonly property var toplevels: ToplevelManager.toplevels
-    readonly property int effectiveActiveWorkspaceId: Math.max(1, Math.min(100, monitor?.activeWorkspace?.id ?? 1))
     readonly property int workspacesShown: AppTheme.overviewRows * AppTheme.overviewColumns
-    // Grupo de workspaces visible: arranca en el workspace activo (10 visibles).
-    readonly property int workspaceGroup: Math.floor((effectiveActiveWorkspaceId - 1) / workspacesShown)
-    property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor.name)
+    readonly property int effectiveActiveWorkspaceId: Math.max(1, Math.min(100, monitor?.activeWorkspace?.id ?? 1))
+    readonly property int groupStart: root.workspaceGroup * root.workspacesShown + 1
+    readonly property int groupEnd: root.groupStart + root.workspacesShown - 1
+    readonly property int maxWorkspaceGroup: 9
+
+    property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor?.name)
     property var windowByAddress: HyprlandData.windowByAddress
     property var workspaceIds: HyprlandData.workspaceIds
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
     property real scale: AppTheme.overviewScale
-    property color activeBorderColor: AppTheme.color4
+    property color activeBorderColor: AppTheme.accent
 
-    // Tamaño escalado de cada workspace (monitor menos barras reservadas).
-    readonly property real workspaceImplicitWidth: Math.round((monitorData?.transform % 2 === 1) ?
-        ((monitor.height / monitor.scale - (monitorData?.reserved?.[0] ?? 0) - (monitorData?.reserved?.[2] ?? 0)) * root.scale) :
-        ((monitor.width / monitor.scale - (monitorData?.reserved?.[0] ?? 0) - (monitorData?.reserved?.[2] ?? 0)) * root.scale))
-    readonly property real workspaceImplicitHeight: Math.round((monitorData?.transform % 2 === 1) ?
-        ((monitor.width / monitor.scale - (monitorData?.reserved?.[1] ?? 0) - (monitorData?.reserved?.[3] ?? 0)) * root.scale) :
-        ((monitor.height / monitor.scale - (monitorData?.reserved?.[1] ?? 0) - (monitorData?.reserved?.[3] ?? 0)) * root.scale))
+    // Selección (cursor del teclado). No cambia de workspace hasta Enter/clic.
+    property int workspaceGroup: Math.floor((root.effectiveActiveWorkspaceId - 1) / root.workspacesShown)
+    property int selectedWorkspaceId: root.effectiveActiveWorkspaceId
+    property string selectedWindowAddress: ""
 
-    readonly property real workspaceNumberSize: AppTheme.overviewWorkspaceNumberBaseSize * monitor.scale
-    property int workspaceZ: 0
-    property int windowZ: 1
-    property int windowDraggingZ: 99999
-    property real workspaceSpacing: AppTheme.overviewSpacing
-    property bool showSpecialWorkspaces: AppTheme.overviewShowSpecialWorkspaces
-    property int specialWorkspaceColumns: Math.max(1, AppTheme.overviewSpecialColumns)
-    property real panelOpacity: Math.max(0, Math.min(1, AppTheme.overviewPanelOpacity))
-    property real workspaceOpacity: Math.max(0, Math.min(1, AppTheme.overviewWorkspaceOpacity))
-    property bool previewsEnabled: AppTheme.overviewPreviewsEnabled
-    property int previewRecaptureToken: 0
-
+    // Drag & drop
+    property bool draggingActive: false
+    property string draggingAddress: ""
     property int draggingFromWorkspace: -1
     property int draggingTargetWorkspace: -1
     property string draggingTargetSpecialWorkspace: ""
+    property int previewRecaptureToken: 0
 
-    readonly property var allWorkspaces: HyprlandData.allWorkspaces
+    readonly property bool showSpecialWorkspaces: AppTheme.overviewShowSpecialWorkspaces
+    readonly property real workspaceSpacing: AppTheme.overviewSpacing
+    // Capa superior para arrastrar ventanas de specials fuera de su recorte.
+    readonly property alias windowDragLayer: windowDragLayerItem
+    readonly property real panelOpacity: Math.max(0, Math.min(1, AppTheme.overviewPanelOpacity))
+    readonly property bool previewsEnabled: AppTheme.overviewPreviewsEnabled
+
+    // ───── Geometría del panel ─────
+    readonly property real monLogicalWidth: ((root.monitor?.width ?? 1920) / (root.monitor?.scale ?? 1))
+    readonly property real monLogicalHeight: ((root.monitor?.height ?? 1080) / (root.monitor?.scale ?? 1))
+    readonly property bool rotated: ((root.monitor?.transform ?? 0) % 2) === 1
+    readonly property real monWidth: root.rotated ? root.monLogicalHeight : root.monLogicalWidth
+    readonly property real monHeight: root.rotated ? root.monLogicalWidth : root.monLogicalHeight
+    readonly property real reservedLeft: root.monitorData?.reserved?.[0] ?? 0
+    readonly property real reservedRight: root.monitorData?.reserved?.[2] ?? 0
+    readonly property real reservedTop: root.monitorData?.reserved?.[1] ?? 0
+    readonly property real reservedBottom: root.monitorData?.reserved?.[3] ?? 0
+    readonly property real workspaceImplicitWidth: Math.max(80, Math.round((root.monWidth - root.reservedLeft - root.reservedRight) * root.scale))
+    readonly property real workspaceImplicitHeight: Math.max(60, Math.round((root.monHeight - root.reservedTop - root.reservedBottom) * root.scale))
+    readonly property real gridWidth: AppTheme.overviewColumns * root.workspaceImplicitWidth
+                                          + (AppTheme.overviewColumns - 1) * root.workspaceSpacing
+    readonly property real tileRadius: Math.max(8, Math.min(AppTheme.radiusLarge, Math.min(root.workspaceImplicitWidth, root.workspaceImplicitHeight) * 0.14))
 
     // ───── Special workspaces ─────
+    readonly property var allWorkspaces: HyprlandData.allWorkspaces
+    readonly property string createSpecialWorkspaceTarget: "__create_special_workspace__"
+    readonly property real specialTileSize: AppTheme.overviewSpecialGearSize
+    readonly property real specialTileHeight: root.specialTileSize + 4 + Math.max(16, AppTheme.fontSmall + 6)
+    readonly property real specialStripPadding: 12
+    readonly property real specialStripTitleHeight: AppTheme.fontSmall
+    readonly property real specialStripTitleGap: 8
+    readonly property real specialFlowGap: 12
+
     readonly property var monitorSpecialWorkspaceNames: {
         const names = [];
-        for (const ws of (allWorkspaces ?? [])) {
+        for (const ws of (root.allWorkspaces ?? [])) {
             const name = `${ws?.name ?? ""}`;
             if (!name.startsWith("special:")) continue;
             if (`${ws?.monitor ?? ""}` !== `${root.monitor?.name ?? ""}`) continue;
@@ -68,8 +90,8 @@ Item {
 
     readonly property var specialWorkspaceNamesFromWindows: {
         const names = [];
-        for (const addr in windowByAddress) {
-            const win = windowByAddress[addr];
+        for (const addr in root.windowByAddress) {
+            const win = root.windowByAddress[addr];
             if ((win?.monitor ?? -1) !== (root.monitor?.id ?? -1)) continue;
             const wsName = `${win?.workspace?.name ?? ""}`;
             if (!wsName.startsWith("special:")) continue;
@@ -79,57 +101,133 @@ Item {
     }
 
     readonly property var visibleSpecialWorkspaces: {
-        if (!showSpecialWorkspaces) return [];
+        if (!root.showSpecialWorkspaces) return [];
         const out = [];
         const pushUnique = (value) => {
             const cleaned = `${value ?? ""}`.trim();
             if (cleaned.length === 0 || out.includes(cleaned)) return;
             out.push(cleaned);
         };
-        // El scratchpad configurado ("magic") siempre aparece, aunque esté vacío.
-        for (const ws of WorkspacesService.visibleWorkspaces)
+        for (const ws of WorkspacesService.visibleWorkspaces) {
             if (ws === "special") pushUnique("magic");
-        for (const name of monitorSpecialWorkspaceNames) pushUnique(name);
-        for (const name of specialWorkspaceNamesFromWindows) pushUnique(name);
+        }
+        for (const name of root.monitorSpecialWorkspaceNames) pushUnique(name);
+        for (const name of root.specialWorkspaceNamesFromWindows) pushUnique(name);
         return out;
     }
 
-    readonly property bool hasSpecialWorkspaceSection: visibleSpecialWorkspaces.length > 0
-    readonly property string createSpecialWorkspaceTarget: "__create_special_workspace__"
-    readonly property real specialWorkspaceTileHeight: root.workspaceImplicitHeight
-    readonly property real specialStripGap: workspaceSpacing * 1.8
-    readonly property real specialStripPadding: Math.max(8, 12 * root.scale)
-    readonly property real specialStripTitleHeight: Math.max(14, AppTheme.fontSmall * root.scale)
-    readonly property real specialStripTitleGap: Math.max(6, 8 * root.scale)
-    readonly property int totalSpecialTiles: visibleSpecialWorkspaces.length + 1
-    readonly property real specialSectionWidth: workspaceColumnLayout.implicitWidth
-    readonly property real specialGridInnerWidth: Math.max(0, root.specialSectionWidth - root.specialStripPadding * 2)
-    readonly property int effectiveSpecialColumns: Math.max(1, Math.min(root.specialWorkspaceColumns, root.totalSpecialTiles))
-    readonly property int specialWorkspaceRows: Math.ceil(root.totalSpecialTiles / root.effectiveSpecialColumns)
-    readonly property real specialWorkspaceAspectCap: {
-        let maxAspect = Math.max(1, root.workspaceImplicitWidth / Math.max(1, root.workspaceImplicitHeight));
-        for (const name of visibleSpecialWorkspaces) {
-            const geometry = root.specialWorkspaceGeometry(name, root.monitor?.id);
-            const width = geometry?.width;
-            const height = geometry?.height;
-            if (!Number.isFinite(width) || !Number.isFinite(height) || height <= 0) continue;
-            maxAspect = Math.max(maxAspect, width / height);
-        }
-        return maxAspect;
+    readonly property string activeSpecialWorkspaceName: {
+        const sw = root.monitorData?.specialWorkspace;
+        const name = `${sw?.name ?? ""}`;
+        return name.startsWith("special:") ? name.slice(8) : "";
     }
-    readonly property real specialWorkspaceTileWidth: {
-        const gaps = Math.max(0, root.effectiveSpecialColumns - 1);
-        const rawWidth = (root.specialGridInnerWidth - gaps * workspaceSpacing) / root.effectiveSpecialColumns;
-        const aspectWidth = root.specialWorkspaceTileHeight * root.specialWorkspaceAspectCap;
-        const cappedWidth = Math.min(rawWidth, aspectWidth);
-        return Math.max(80 * root.scale, cappedWidth);
-    }
-    readonly property real specialGridUsedWidth: root.effectiveSpecialColumns * root.specialWorkspaceTileWidth + Math.max(0, root.effectiveSpecialColumns - 1) * workspaceSpacing
-    readonly property real specialGridOffsetX: root.specialStripPadding + Math.max(0, (root.specialGridInnerWidth - root.specialGridUsedWidth) / 2)
-    readonly property real specialGridHeight: root.specialWorkspaceRows * root.specialWorkspaceTileHeight + Math.max(0, root.specialWorkspaceRows - 1) * workspaceSpacing
-    readonly property real specialStripHeight: root.specialStripPadding * 2 + root.specialStripTitleHeight + root.specialStripTitleGap + root.specialGridHeight
 
-    // ───── Geometría del grid ─────
+    // ───── Filas visibles y celdas ─────
+    property var rowsWithContent: {
+        if (!AppTheme.overviewHideEmptyRows) return null;
+        const rows = new Set();
+        const first = root.groupStart;
+        const last = root.groupEnd;
+        const mark = (id) => {
+            if (Number.isFinite(id) && id >= first && id <= last)
+                rows.add(root.getWorkspaceRow(id));
+        };
+        mark(root.effectiveActiveWorkspaceId);
+        mark(root.selectedWorkspaceId);
+        if (root.draggingTargetWorkspace >= 0) mark(root.draggingTargetWorkspace);
+        for (const addr in root.windowByAddress) {
+            const win = root.windowByAddress[addr];
+            if (!win || root.isSpecialWorkspace(win)) continue;
+            mark(win.workspace?.id);
+        }
+        if (rows.size === 0) rows.add(0);
+        return rows;
+    }
+
+    readonly property var visibleRowIndices: {
+        const out = [];
+        if (!AppTheme.overviewHideEmptyRows) {
+            for (let i = 0; i < AppTheme.overviewRows; ++i) out.push(i);
+            return out;
+        }
+        const rows = root.rowsWithContent;
+        for (let i = 0; i < AppTheme.overviewRows; ++i) {
+            if (rows instanceof Set && rows.has(i)) out.push(i);
+        }
+        if (out.length === 0) out.push(0);
+        return out;
+    }
+
+    readonly property var gridCells: {
+        const out = [];
+        for (let vi = 0; vi < root.visibleRowIndices.length; ++vi) {
+            const row = root.visibleRowIndices[vi];
+            for (let col = 0; col < AppTheme.overviewColumns; ++col) {
+                out.push({
+                    wsId: root.groupStart + row * AppTheme.overviewColumns + col,
+                    row: row,
+                    col: col,
+                    visRow: vi
+                });
+            }
+        }
+        return out;
+    }
+
+    readonly property real gridHeight: root.visibleRowIndices.length * root.workspaceImplicitHeight
+                                        + Math.max(0, root.visibleRowIndices.length - 1) * root.workspaceSpacing
+    readonly property real contentWidth: Math.max(root.gridWidth, 420)
+    readonly property int groupWindowCount: root.groupWindows.length
+
+    // ───── Ventanas del grupo visible ─────
+    readonly property var groupWindows: {
+        const minWs = root.groupStart;
+        const maxWs = root.groupEnd;
+        const list = [];
+        for (const toplevel of (ToplevelManager.toplevels.values ?? [])) {
+            if (!toplevel?.HyprlandToplevel) continue;
+            const address = `0x${toplevel.HyprlandToplevel.address}`;
+            const win = root.windowByAddress[address];
+            if (!win || root.isSpecialWorkspace(win)) continue;
+            const wsId = win.workspace?.id;
+            if (!(wsId >= minWs && wsId <= maxWs)) continue;
+            list.push(toplevel);
+        }
+        return list.sort((a, b) => {
+            const addrA = `0x${a?.HyprlandToplevel?.address ?? ""}`;
+            const addrB = `0x${b?.HyprlandToplevel?.address ?? ""}`;
+            const winA = root.windowByAddress[addrA];
+            const winB = root.windowByAddress[addrB];
+            if (winA?.pinned !== winB?.pinned) return winA?.pinned ? 1 : -1;
+            if (winA?.floating !== winB?.floating) return winA?.floating ? 1 : -1;
+            return (winB?.focusHistoryID ?? 0) - (winA?.focusHistoryID ?? 0);
+        });
+    }
+
+    implicitWidth: root.contentWidth + AppTheme.overviewPanelPadding * 2
+    implicitHeight: contentLayout.implicitHeight + AppTheme.overviewPanelPadding * 2
+
+    Component.onCompleted: {
+        root.workspaceGroup = Math.floor((root.effectiveActiveWorkspaceId - 1) / root.workspacesShown);
+        root.selectedWorkspaceId = root.effectiveActiveWorkspaceId;
+        root.selectedWindowAddress = "";
+    }
+
+    // En modo "event" pedimos recapturar las previews cuando cambian las ventanas.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (!OverviewService.overviewOpen || !root.previewsEnabled)
+                return;
+            if (AppTheme.overviewPreviewMode !== "event")
+                return;
+            const eventName = `${event?.name ?? event?.event ?? event?.type ?? ""}`;
+            if (["closewindow", "openwindow", "movewindow", "movewindowv2", "windowtitle"].includes(eventName))
+                root.previewRecaptureToken += 1;
+        }
+    }
+
+    // ───── Helpers de geometría / datos ─────
     function getWorkspaceRow(workspaceId) {
         if (!Number.isFinite(workspaceId)) return 0;
         return Math.floor((workspaceId - 1) / AppTheme.overviewColumns) % AppTheme.overviewRows;
@@ -140,38 +238,18 @@ Item {
         return (workspaceId - 1) % AppTheme.overviewColumns;
     }
 
-    function getWorkspaceInCell(rowIndex, colIndex) {
-        return (root.workspaceGroup * root.workspacesShown) + (rowIndex * AppTheme.overviewColumns) + colIndex + 1;
+    function visibleRowIndex(rowIndex) {
+        const idx = root.visibleRowIndices.indexOf(rowIndex);
+        return idx >= 0 ? idx : 0;
     }
 
-    function getVisibleRowPosition(rowIndex) {
-        if (!Number.isFinite(rowIndex) || rowIndex < 0) return 0;
-        if (!AppTheme.overviewHideEmptyRows || !(rowsWithContent instanceof Set)) return rowIndex;
-        let visibleRow = 0;
-        for (let i = 0; i < rowIndex; i += 1) {
-            if (rowsWithContent.has(i)) visibleRow += 1;
-        }
-        return visibleRow;
+    function cellX(wsId) {
+        return root.getWorkspaceColumn(wsId) * (root.workspaceImplicitWidth + root.workspaceSpacing);
     }
 
-    function stepWorkspace(delta) {
-        if (!Number.isFinite(delta) || delta === 0) return;
-        const currentId = monitor?.activeWorkspace?.id ?? effectiveActiveWorkspaceId;
-        const minWorkspaceId = 1;
-        let maxWorkspaceId = minWorkspaceId + root.workspacesShown - 1;
-        for (const workspaceId of (workspaceIds ?? [])) {
-            if (Number.isFinite(workspaceId) && workspaceId >= minWorkspaceId) {
-                maxWorkspaceId = Math.max(maxWorkspaceId, workspaceId);
-            }
-        }
-        maxWorkspaceId = Math.max(maxWorkspaceId, currentId);
-        let targetId = currentId + delta;
-        if (targetId < minWorkspaceId) {
-            targetId = maxWorkspaceId;
-        } else if (targetId > maxWorkspaceId) {
-            targetId = minWorkspaceId;
-        }
-        OverviewService.focusWorkspace(targetId);
+    function cellY(wsId) {
+        const row = root.getWorkspaceRow(wsId);
+        return root.visibleRowIndex(row) * (root.workspaceImplicitHeight + root.workspaceSpacing);
     }
 
     function isSpecialWorkspace(windowData) {
@@ -186,7 +264,7 @@ Item {
 
     function nextSpecialWorkspaceName() {
         const taken = new Set();
-        for (const name of visibleSpecialWorkspaces)
+        for (const name of root.visibleSpecialWorkspaces)
             taken.add(`${name ?? ""}`.trim().toLowerCase());
         const base = "stash";
         if (!taken.has(base)) return base;
@@ -208,8 +286,8 @@ Item {
         const trimmedName = `${name ?? ""}`.trim();
         const currentMonitorId = monitorId ?? -1;
         let minX = null, minY = null, maxX = null, maxY = null;
-        for (const addr in windowByAddress) {
-            const win = windowByAddress[addr];
+        for (const addr in root.windowByAddress) {
+            const win = root.windowByAddress[addr];
             if ((win?.monitor ?? -1) !== currentMonitorId) continue;
             if (root.specialWorkspaceName(win) !== trimmedName) continue;
             const atX = win?.at?.[0];
@@ -231,57 +309,259 @@ Item {
         };
     }
 
-    // Filas con contenido (workspace activo o con ventanas) para ocultar las vacías.
-    property var rowsWithContent: {
-        if (!AppTheme.overviewHideEmptyRows) return null;
-        const rows = new Set();
-        const firstWorkspace = root.workspaceGroup * root.workspacesShown + 1;
-        const lastWorkspace = (root.workspaceGroup + 1) * root.workspacesShown;
-        const currentWorkspace = effectiveActiveWorkspaceId;
-        if (currentWorkspace >= firstWorkspace && currentWorkspace <= lastWorkspace) {
-            rows.add(root.getWorkspaceRow(currentWorkspace));
-        }
-        for (const addr in windowByAddress) {
-            const win = windowByAddress[addr];
-            const wsId = win?.workspace?.id;
-            if (wsId >= firstWorkspace && wsId <= lastWorkspace) {
-                rows.add(root.getWorkspaceRow(wsId));
-            }
-        }
-        return rows;
+    function specialIsActive(name) {
+        return root.activeSpecialWorkspaceName === `${name ?? ""}`.trim();
     }
 
-    implicitWidth: overviewBackground.implicitWidth + AppTheme.paddingBase * 2
-    implicitHeight: overviewBackground.implicitHeight + AppTheme.paddingBase * 2
+    // ───── Modelo de selección ─────
+    function setSelectedWorkspace(id, clearWindow) {
+        if (!Number.isFinite(id) || id < 1 || id > 100) return;
+        const group = Math.floor((id - 1) / root.workspacesShown);
+        if (group !== root.workspaceGroup)
+            root.workspaceGroup = group;
+        root.selectedWorkspaceId = id;
+        if (clearWindow !== false)
+            root.selectedWindowAddress = "";
+    }
 
-    // En modo "event" pedimos recapturar las previews cuando cambian las ventanas.
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (!OverviewService.overviewOpen || !root.previewsEnabled)
-                return;
-            if (AppTheme.overviewPreviewMode !== "event")
-                return;
-            const eventName = `${event?.name ?? event?.event ?? event?.type ?? ""}`;
-            if (["closewindow", "openwindow", "movewindow"].includes(eventName)) {
-                root.previewRecaptureToken += 1;
+    function moveSelection(dCol, dRow) {
+        const col = root.getWorkspaceColumn(root.selectedWorkspaceId);
+        const row = root.getWorkspaceRow(root.selectedWorkspaceId);
+        let nextCol = col;
+        let nextRow = row;
+        if (dCol !== 0) {
+            nextCol = (col + dCol + AppTheme.overviewColumns) % AppTheme.overviewColumns;
+        }
+        if (dRow !== 0) {
+            // Navega por todas las filas, no sólo por las visibles: al entrar
+            // en una fila vacía oculta, la selección la vuelve a mostrar.
+            nextRow = (row + dRow + AppTheme.overviewRows) % AppTheme.overviewRows;
+        }
+        const targetId = root.groupStart + nextRow * AppTheme.overviewColumns + nextCol;
+        root.setSelectedWorkspace(targetId, true);
+    }
+
+    function moveSelectionLinear(delta) {
+        if (!delta) return;
+        const idx = Math.max(0, Math.min(root.workspacesShown - 1, root.selectedWorkspaceId - root.groupStart));
+        const next = (idx + delta + root.workspacesShown) % root.workspacesShown;
+        root.setSelectedWorkspace(root.groupStart + next, true);
+    }
+
+    function windowAddressesInWorkspace(wsId) {
+        const list = [];
+        for (const addr in root.windowByAddress) {
+            const win = root.windowByAddress[addr];
+            if (!win || root.isSpecialWorkspace(win)) continue;
+            if (win.workspace?.id !== wsId) continue;
+            if (win.mapped === false) continue;
+            list.push(addr);
+        }
+        return list.sort((a, b) => {
+            const wa = root.windowByAddress[a];
+            const wb = root.windowByAddress[b];
+            const ay = wa?.at?.[1] ?? 0;
+            const by = wb?.at?.[1] ?? 0;
+            if (ay !== by) return ay - by;
+            const ax = wa?.at?.[0] ?? 0;
+            const bx = wb?.at?.[0] ?? 0;
+            if (ax !== bx) return ax - bx;
+            return `${a}`.localeCompare(`${b}`);
+        });
+    }
+
+    function cycleWindows(dir) {
+        const wsId = root.selectedWorkspaceId;
+        const list = root.windowAddressesInWorkspace(wsId);
+        if (list.length === 0) {
+            // Sin ventanas: avanzar la selección al workspace siguiente/anterior.
+            root.moveSelectionLinear(dir > 0 ? 1 : -1);
+            return;
+        }
+        const currentIdx = list.indexOf(root.selectedWindowAddress);
+        let nextIdx;
+        if (currentIdx < 0)
+            nextIdx = dir > 0 ? 0 : list.length - 1;
+        else
+            nextIdx = (currentIdx + dir + list.length) % list.length;
+        root.selectedWindowAddress = list[nextIdx];
+    }
+
+    function changeGroup(delta) {
+        const nextGroup = Math.max(0, Math.min(root.maxWorkspaceGroup, root.workspaceGroup + delta));
+        if (nextGroup === root.workspaceGroup) return;
+        root.workspaceGroup = nextGroup;
+        root.selectedWorkspaceId = root.groupStart;
+        root.selectedWindowAddress = "";
+    }
+
+    function handleKey(event) {
+        const key = event.key;
+        if (key === Qt.Key_Escape) {
+            if (root.selectedWindowAddress !== "") {
+                root.selectedWindowAddress = "";
+                return true;
             }
+            OverviewService.close();
+            return true;
+        }
+        if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space) {
+            if (root.selectedWindowAddress !== "" && root.windowByAddress[root.selectedWindowAddress]) {
+                OverviewService.activateWindow(root.selectedWindowAddress);
+            } else {
+                OverviewService.activateWorkspace(root.selectedWorkspaceId);
+            }
+            return true;
+        }
+        if (key === Qt.Key_Left || key === Qt.Key_H) {
+            root.moveSelection(-1, 0);
+            return true;
+        }
+        if (key === Qt.Key_Right || key === Qt.Key_L) {
+            root.moveSelection(1, 0);
+            return true;
+        }
+        if (key === Qt.Key_Up || key === Qt.Key_K) {
+            root.moveSelection(0, -1);
+            return true;
+        }
+        if (key === Qt.Key_Down || key === Qt.Key_J) {
+            root.moveSelection(0, 1);
+            return true;
+        }
+        if (key === Qt.Key_Tab || key === Qt.Key_Backtab) {
+            const backwards = key === Qt.Key_Backtab || ((event.modifiers & Qt.ShiftModifier) !== 0);
+            root.cycleWindows(backwards ? -1 : 1);
+            return true;
+        }
+        if (key === Qt.Key_PageUp) {
+            root.changeGroup(-1);
+            return true;
+        }
+        if (key === Qt.Key_PageDown) {
+            root.changeGroup(1);
+            return true;
+        }
+        if (key === Qt.Key_Home) {
+            root.workspaceGroup = Math.floor((root.effectiveActiveWorkspaceId - 1) / root.workspacesShown);
+            root.selectedWorkspaceId = root.effectiveActiveWorkspaceId;
+            root.selectedWindowAddress = "";
+            return true;
+        }
+        if (key >= Qt.Key_1 && key <= Qt.Key_9) {
+            const position = key - Qt.Key_0;
+            if (position <= root.workspacesShown)
+                root.setSelectedWorkspace(root.groupStart + position - 1, true);
+            return true;
+        }
+        if (key === Qt.Key_0) {
+            if (root.workspacesShown >= 10)
+                root.setSelectedWorkspace(root.groupStart + 9, true);
+            return true;
+        }
+        return false;
+    }
+
+    // ───── Drag & drop ─────
+    function beginDrag(card) {
+        root.draggingActive = true;
+        root.draggingAddress = card.windowData?.address ?? "";
+        root.draggingFromWorkspace = card.windowData?.workspace?.id ?? -1;
+        root.draggingTargetWorkspace = -1;
+        root.draggingTargetSpecialWorkspace = "";
+        OverviewService.interacting = true;
+    }
+
+    function setDropTargetWorkspace(id) {
+        if (!root.draggingActive) return;
+        root.draggingTargetSpecialWorkspace = "";
+        root.draggingTargetWorkspace = id;
+    }
+
+    function clearDropTargetWorkspace(id) {
+        if (root.draggingTargetWorkspace === id)
+            root.draggingTargetWorkspace = -1;
+    }
+
+    function setDropTargetSpecial(name) {
+        if (!root.draggingActive) return;
+        root.draggingTargetWorkspace = -1;
+        root.draggingTargetSpecialWorkspace = name;
+    }
+
+    function clearDropTargetSpecial(name) {
+        if (root.draggingTargetSpecialWorkspace === name)
+            root.draggingTargetSpecialWorkspace = "";
+    }
+
+    function finishDrop(drop, targetWs, targetSpecial) {
+        if (!root.draggingActive) return;
+        const source = drop?.source;
+        if (!source || !source.windowData) return;
+        root.finishDrag(source, targetWs, targetSpecial);
+    }
+
+    function finishDrag(card, explicitTargetWs, explicitTargetSpecial) {
+        if (!root.draggingActive) return;
+        const addr = card.windowData?.address ?? root.draggingAddress;
+        const sourceWs = card.windowData?.workspace?.id ?? root.draggingFromWorkspace;
+        const sourceSpecial = root.specialWorkspaceName(card.windowData);
+        const targetWs = explicitTargetWs !== undefined ? explicitTargetWs : root.draggingTargetWorkspace;
+        const targetSpecial = explicitTargetSpecial !== undefined ? explicitTargetSpecial : root.draggingTargetSpecialWorkspace;
+
+        root.draggingActive = false;
+        root.draggingAddress = "";
+        root.draggingFromWorkspace = -1;
+        root.draggingTargetWorkspace = -1;
+        root.draggingTargetSpecialWorkspace = "";
+        OverviewService.interacting = false;
+        if (card.returnToHomeParent)
+            card.returnToHomeParent();
+        card.resetDrag();
+
+        if (!addr) return;
+        if (targetSpecial === root.createSpecialWorkspaceTarget) {
+            OverviewService.moveToSpecial(addr, root.nextSpecialWorkspaceName());
+        } else if (targetSpecial !== "" && targetSpecial !== sourceSpecial) {
+            OverviewService.moveToSpecial(addr, targetSpecial);
+        } else if (targetWs >= 1 && targetWs !== sourceWs) {
+            OverviewService.moveToWorkspace(addr, targetWs);
+            root.setSelectedWorkspace(targetWs, true);
         }
     }
 
-    Rectangle { // Panel
+    // ════════════════════════════════════════════════════════════
+    // PANEL
+    // ════════════════════════════════════════════════════════════
+    Rectangle {
         id: overviewBackground
-        property real padding: AppTheme.overviewPanelPadding
         anchors.fill: parent
-        anchors.margins: AppTheme.paddingBase
-
-        implicitWidth: contentLayout.implicitWidth + padding * 2
-        implicitHeight: contentLayout.implicitHeight + padding * 2
-        radius: AppTheme.radiusLarge * root.scale + padding
+        radius: Math.max(14, AppTheme.radiusLarge + AppTheme.overviewPanelPadding * 0.5)
         clip: true
         color: Qt.alpha(AppTheme.bg, root.panelOpacity)
         border.width: 1
-        border.color: Qt.alpha(AppTheme.fg, 0.12)
+        border.color: Qt.alpha(GearStyle.rimLight, 0.38)
+
+        gradient: Gradient {
+            GradientStop {
+                position: 0.0
+                color: Qt.alpha(Qt.lighter(AppTheme.bg, 1.08), root.panelOpacity)
+            }
+            GradientStop {
+                position: 0.55
+                color: Qt.alpha(AppTheme.bg, root.panelOpacity)
+            }
+            GradientStop {
+                position: 1.0
+                color: Qt.alpha(GearStyle.shadow, Math.min(1, root.panelOpacity + 0.02))
+            }
+        }
+
+        // Decoración mecánica (marca de agua + engranajes de esquina).
+        OverviewCornerGears {
+            anchors.fill: parent
+            z: 0
+        }
 
         // Evita que los clicks sobre el panel lleguen al outsideClickCatcher.
         MouseArea {
@@ -290,515 +570,219 @@ Item {
             onPressed: (mouse) => mouse.accepted = true
         }
 
-        ColumnLayout { // Workspaces
+        ColumnLayout {
             id: contentLayout
-            z: root.workspaceZ
             anchors.centerIn: parent
-            spacing: root.workspaceSpacing
+            width: root.contentWidth
+            spacing: root.workspaceSpacing + 6
+            z: 1
 
-            ColumnLayout {
-                id: workspaceColumnLayout
-                spacing: root.workspaceSpacing
-
-                Repeater {
-                    model: AppTheme.overviewRows
-                    delegate: RowLayout {
-                        id: row
-                        property int rowIndex: index
-                        spacing: root.workspaceSpacing
-                        visible: !AppTheme.overviewHideEmptyRows ||
-                                 (root.rowsWithContent && root.rowsWithContent.has(rowIndex))
-                        height: visible ? implicitHeight : 0
-
-                        Repeater { // Workspace
-                            model: AppTheme.overviewColumns
-                            delegate: Rectangle {
-                                id: workspace
-                                property int colIndex: index
-                                property int workspaceValue: root.getWorkspaceInCell(rowIndex, colIndex)
-                                property bool hoveredWhileDragging: false
-                                property color defaultWorkspaceColor: Qt.lighter(AppTheme.bg, 1.12)
-                                property color hoveredWorkspaceColor: Qt.lighter(AppTheme.bg, 1.3)
-
-                                implicitWidth: root.workspaceImplicitWidth
-                                implicitHeight: root.workspaceImplicitHeight
-                                color: Qt.alpha(hoveredWhileDragging ? hoveredWorkspaceColor : defaultWorkspaceColor, root.workspaceOpacity)
-                                radius: AppTheme.radiusLarge * root.scale
-                                border.width: 2
-                                border.color: hoveredWhileDragging ? Qt.alpha(root.activeBorderColor, 0.9) : "transparent"
-
-                                Text { // Número del workspace
-                                    anchors.centerIn: parent
-                                    text: workspaceValue
-                                    font.pixelSize: root.workspaceNumberSize * root.scale
-                                    font.family: AppTheme.fontLayout
-                                    font.weight: Font.DemiBold
-                                    color: Qt.alpha(AppTheme.fg, 0.35)
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    acceptedButtons: Qt.LeftButton
-                                    onClicked: {
-                                        if (root.draggingTargetWorkspace === -1) {
-                                            OverviewService.close()
-                                            OverviewService.focusWorkspace(workspaceValue)
-                                        }
-                                    }
-                                }
-
-                                DropArea {
-                                    anchors.fill: parent
-                                    onEntered: {
-                                        root.draggingTargetWorkspace = workspaceValue
-                                        root.draggingTargetSpecialWorkspace = ""
-                                        if (root.draggingFromWorkspace == root.draggingTargetWorkspace) return;
-                                        hoveredWhileDragging = true
-                                    }
-                                    onExited: {
-                                        hoveredWhileDragging = false
-                                        if (root.draggingTargetWorkspace == workspaceValue) root.draggingTargetWorkspace = -1
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            OverviewHeader {
+                Layout.fillWidth: true
+                selectedNumber: root.selectedWorkspaceId
+                activeNumber: root.effectiveActiveWorkspaceId
+                groupStart: root.groupStart
+                groupEnd: root.groupEnd
+                windowCount: root.groupWindowCount
+                monitorName: `${root.monitor?.name ?? ""}`
             }
 
             Item {
-                visible: root.showSpecialWorkspaces
-                implicitWidth: 1
-                implicitHeight: root.specialStripGap
-            }
+                id: gridLayer
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: root.gridWidth
+                Layout.preferredHeight: root.gridHeight
 
-            Item { // Franja de special workspaces
-                id: specialWorkspaceSection
-                visible: root.showSpecialWorkspaces
-                implicitWidth: root.specialSectionWidth
-                implicitHeight: root.specialStripHeight
-
-                Rectangle {
+                Grid {
+                    id: workspaceGrid
                     anchors.fill: parent
-                    radius: AppTheme.radiusLarge * root.scale
-                    color: Qt.alpha(Qt.lighter(AppTheme.bg, 1.06), root.workspaceOpacity)
-                    border.width: 1
-                    border.color: Qt.alpha(AppTheme.fg, 0.1)
+                    columns: AppTheme.overviewColumns
+                    rowSpacing: root.workspaceSpacing
+                    columnSpacing: root.workspaceSpacing
 
-                    Text {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.leftMargin: root.specialStripPadding
-                        anchors.topMargin: root.specialStripPadding
-                        text: "Special Workspaces"
-                        font.family: AppTheme.fontLayout
-                        font.pixelSize: root.specialStripTitleHeight
-                        font.weight: Font.DemiBold
-                        color: Qt.alpha(AppTheme.fg, 0.8)
+                    Repeater {
+                        model: root.gridCells
+
+                        delegate: WorkspaceTile {
+                            id: tile
+                            required property var modelData
+
+                            width: root.workspaceImplicitWidth
+                            workspaceId: modelData.wsId
+                            height: root.workspaceImplicitHeight
+                            isActive: tile.workspaceId === root.effectiveActiveWorkspaceId
+                            isSelected: tile.workspaceId === root.selectedWorkspaceId
+                            isDropTarget: root.draggingTargetWorkspace === tile.workspaceId
+                            transformOrigin: Item.Center
+                            scale: tile.isSelected ? AppTheme.overviewSelectedScale : 1.0
+                            z: tile.isSelected ? 4 : 1
+
+                            Behavior on scale {
+                                enabled: AppTheme.overviewAnimations
+                                NumberAnimation {
+                                    duration: AppTheme.overviewAnimFast
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+
+                            onActivated: OverviewService.activateWorkspace(tile.workspaceId)
+                            onDropEntered: root.setDropTargetWorkspace(tile.workspaceId)
+                            onDropExited: root.clearDropTargetWorkspace(tile.workspaceId)
+                            onDropped: (drop) => root.finishDrop(drop, tile.workspaceId, "")
+                        }
+                    }
+                }
+
+                // Capa de ventanas (encima de las placas) y aros/badges (encima
+                // de las ventanas para que nunca queden tapados).
+                Item {
+                    id: windowLayer
+                    anchors.fill: parent
+                    z: 2
+
+                    Repeater {
+                        model: ScriptModel { values: root.groupWindows }
+
+                        delegate: WindowCard {
+                            id: window
+                            required property var modelData
+                            required property int index
+
+                            property string address: `0x${window.modelData.HyprlandToplevel.address}`
+                            property var windowMonitor: HyprlandData.monitors.find(m => m.id === windowData?.monitor)
+
+                            windowData: root.windowByAddress[window.address]
+                            toplevel: window.modelData
+                            monitorData: window.windowMonitor
+                            widgetMonitorData: root.monitorData
+                            scale: root.scale
+                            availableWorkspaceWidth: root.workspaceImplicitWidth
+                            availableWorkspaceHeight: root.workspaceImplicitHeight
+                            widgetMonitorId: root.monitor?.id ?? 0
+                            recaptureToken: root.previewRecaptureToken
+                            dragRoot: root
+                            xOffset: root.cellX(windowData?.workspace?.id)
+                            yOffset: root.cellY(windowData?.workspace?.id)
+                            selected: root.selectedWindowAddress === (windowData?.address ?? window.address)
+                            z: (root.draggingActive && windowData?.address === root.draggingAddress) ? 1000 : (10 + index)
+
+                            onActivated: (addr) => OverviewService.activateWindow(addr)
+                            onMiddleClicked: (addr) => {
+                                OverviewService.closeWindow(addr);
+                                if (root.selectedWindowAddress === addr)
+                                    root.selectedWindowAddress = "";
+                            }
+                            onDragStarted: root.beginDrag(window)
+                            onDragFinished: root.finishDrag(window)
+                        }
                     }
 
-                    Grid {
-                        id: specialWorkspaceGrid
-                        x: root.specialGridOffsetX
+                    Repeater {
+                        model: root.gridCells
+
+                        delegate: WorkspaceOverlay {
+                            id: overlay
+                            required property var modelData
+
+                            workspaceId: modelData.wsId
+                            x: root.cellX(modelData.wsId)
+                            y: root.cellY(modelData.wsId)
+                            width: root.workspaceImplicitWidth
+                            height: root.workspaceImplicitHeight
+                            scale: modelData.wsId === root.selectedWorkspaceId
+                                ? AppTheme.overviewSelectedScale : 1.0
+                            transformOrigin: Item.Center
+                            z: 500
+                            isActive: modelData.wsId === root.effectiveActiveWorkspaceId
+                            isSelected: modelData.wsId === root.selectedWorkspaceId
+                        }
+                    }
+                }
+            }
+
+            // ───── Franja de special workspaces ─────
+            Item {
+                id: specialSection
+                visible: root.showSpecialWorkspaces
+                Layout.fillWidth: true
+                Layout.preferredHeight: specialSection.visible ? specialPlate.implicitHeight : 0
+
+                Rectangle {
+                    id: specialPlate
+                    width: parent.width
+                    implicitHeight: specialFlow.implicitHeight + root.specialStripPadding * 2
+                                     + root.specialStripTitleHeight + root.specialStripTitleGap
+                    radius: Math.max(10, AppTheme.radiusLarge)
+                    color: Qt.alpha(Qt.lighter(AppTheme.bg, 1.06), Math.max(0, Math.min(1, AppTheme.overviewWorkspaceOpacity)))
+                    border.width: 1
+                    border.color: Qt.alpha(GearStyle.rimLight, 0.28)
+
+                    Text {
+                        x: root.specialStripPadding
+                        y: root.specialStripPadding
+                        text: "SPECIAL WORKSPACES"
+                        font.family: AppTheme.fontMono
+                        font.pixelSize: AppTheme.fontSmall
+                        font.weight: Font.Bold
+                        font.letterSpacing: 1.4
+                        color: AppTheme.textSecondary
+                    }
+
+                    Flow {
+                        id: specialFlow
+                        x: root.specialStripPadding
                         y: root.specialStripPadding + root.specialStripTitleHeight + root.specialStripTitleGap
-                        width: root.specialGridUsedWidth
-                        columns: root.effectiveSpecialColumns
-                        rowSpacing: root.workspaceSpacing
-                        columnSpacing: root.workspaceSpacing
+                        width: Math.max(1, specialPlate.width - root.specialStripPadding * 2)
+                        spacing: root.specialFlowGap
 
                         Repeater {
                             model: root.visibleSpecialWorkspaces
-                            delegate: Rectangle {
-                                id: specialWorkspaceTile
+
+                            delegate: SpecialGear {
                                 required property string modelData
-                                property string specialName: modelData
-                                property var specialGeometry: root.specialWorkspaceGeometry(specialName, root.monitor?.id)
-                                property bool hasRenderableGeometry: Number.isFinite(specialGeometry?.width)
-                                    && Number.isFinite(specialGeometry?.height)
-                                    && specialGeometry.width > 0
-                                    && specialGeometry.height > 0
-                                property real geometryWidth: hasRenderableGeometry ? specialGeometry.width : Math.max(1, root.workspaceImplicitWidth / root.scale)
-                                property real geometryHeight: hasRenderableGeometry ? specialGeometry.height : Math.max(1, root.workspaceImplicitHeight / root.scale)
-                                property real fitScale: hasRenderableGeometry ? Math.min(width / geometryWidth, height / geometryHeight) : root.scale
-                                property real contentWidth: hasRenderableGeometry ? (geometryWidth * fitScale) : width
-                                property real contentHeight: hasRenderableGeometry ? (geometryHeight * fitScale) : height
-                                property real contentOffsetX: Math.max(0, (width - contentWidth) / 2)
-                                property real contentOffsetY: Math.max(0, (height - contentHeight) / 2)
-                                implicitWidth: root.specialWorkspaceTileWidth
-                                implicitHeight: root.specialWorkspaceTileHeight
-                                radius: AppTheme.radiusLarge * root.scale
-                                clip: true
-                                color: Qt.alpha(Qt.lighter(AppTheme.bg, 1.18), root.workspaceOpacity)
-                                border.width: 1
-                                border.color: Qt.alpha(AppTheme.fg, 0.12)
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    visible: !specialWorkspaceTile.hasRenderableGeometry
-                                    text: specialWorkspaceTile.specialName
-                                    font.family: AppTheme.fontLayout
-                                    font.pixelSize: root.workspaceNumberSize * root.scale * 0.5
-                                    font.weight: Font.DemiBold
-                                    color: Qt.alpha(AppTheme.fg, 0.5)
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    acceptedButtons: Qt.LeftButton
-                                    onClicked: {
-                                        if (root.draggingTargetWorkspace === -1 && !root.draggingTargetSpecialWorkspace) {
-                                            OverviewService.close()
-                                            OverviewService.toggleSpecial(specialWorkspaceTile.specialName)
-                                        }
-                                    }
-                                }
-
-                                DropArea {
-                                    anchors.fill: parent
-                                    onEntered: {
-                                        root.draggingTargetWorkspace = -1
-                                        root.draggingTargetSpecialWorkspace = specialWorkspaceTile.specialName
-                                    }
-                                    onExited: {
-                                        if (root.draggingTargetSpecialWorkspace === specialWorkspaceTile.specialName)
-                                            root.draggingTargetSpecialWorkspace = ""
-                                    }
-                                }
-
-                                Item { // Contenido del special workspace (ventanas escaladas)
-                                    id: specialWorkspaceContent
-                                    x: specialWorkspaceTile.contentOffsetX
-                                    y: specialWorkspaceTile.contentOffsetY
-                                    width: specialWorkspaceTile.contentWidth
-                                    height: specialWorkspaceTile.contentHeight
-                                    clip: true
-
-                                    Repeater {
-                                        model: ScriptModel {
-                                            values: {
-                                                if (!specialWorkspaceTile.hasRenderableGeometry) return [];
-                                                return ToplevelManager.toplevels.values.filter((toplevel) => {
-                                                    const address = `0x${toplevel.HyprlandToplevel.address}`;
-                                                    const win = windowByAddress[address];
-                                                    if ((win?.monitor ?? -1) !== (root.monitor?.id ?? -1)) return false;
-                                                    return root.specialWorkspaceName(win) === specialWorkspaceTile.specialName;
-                                                }).sort((a, b) => {
-                                                    const addrA = `0x${a.HyprlandToplevel.address}`;
-                                                    const addrB = `0x${b.HyprlandToplevel.address}`;
-                                                    return addrA.localeCompare(addrB);
-                                                });
-                                            }
-                                        }
-                                        delegate: WindowCard {
-                                            id: specialWindow
-                                            required property var modelData
-                                            required property int index
-                                            property var address: `0x${modelData.HyprlandToplevel.address}`
-                                            property int monitorId: windowData?.monitor
-                                            property var monitor: HyprlandData.monitors.find(m => m.id === monitorId)
-                                            windowData: windowByAddress[address]
-                                            toplevel: modelData
-                                            monitorData: monitor
-                                            widgetMonitorData: root.monitorData
-                                            scale: root.scale
-                                            availableWorkspaceWidth: specialWorkspaceContent.width
-                                            availableWorkspaceHeight: specialWorkspaceContent.height
-                                            positionBaseX: Number.isFinite(specialWorkspaceTile.specialGeometry?.x)
-                                                ? specialWorkspaceTile.specialGeometry.x
-                                                : ((monitor?.x ?? 0) + (monitor?.reserved?.[0] ?? 0))
-                                            positionBaseY: Number.isFinite(specialWorkspaceTile.specialGeometry?.y)
-                                                ? specialWorkspaceTile.specialGeometry.y
-                                                : ((monitor?.y ?? 0) + (monitor?.reserved?.[1] ?? 0))
-                                            geometryScaleX: specialWorkspaceTile.fitScale / root.scale
-                                            geometryScaleY: specialWorkspaceTile.fitScale / root.scale
-                                            xOffset: 0
-                                            yOffset: 0
-                                            widgetMonitorId: root.monitor.id
-                                            recaptureToken: root.previewRecaptureToken
-                                            animateSize: false
-                                            z: root.specialWindowZ(windowData)
-                                            dragLayer: specialWindowDragLayer
-                                            homeParent: specialWorkspaceContent
-                                            homeZ: root.specialWindowZ(windowData)
-
-                                            MouseArea {
-                                                id: specialDragArea
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                onEntered: hovered = true
-                                                onExited: hovered = false
-                                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                                                drag.target: parent
-                                                onPressed: (mouse) => {
-                                                    root.draggingFromWorkspace = -1
-                                                    root.draggingTargetSpecialWorkspace = ""
-                                                    specialWindow.pressed = true
-                                                    specialWindow.dragInProgress = true
-                                                    specialWindow.Drag.source = specialWindow
-                                                    specialWindow.Drag.hotSpot.x = mouse.x
-                                                    specialWindow.Drag.hotSpot.y = mouse.y
-                                                    specialWindow.moveToDragLayer()
-                                                    specialWindow.Drag.active = true
-                                                }
-                                                onReleased: {
-                                                    const targetWorkspace = root.draggingTargetWorkspace
-                                                    const targetSpecialWorkspace = root.draggingTargetSpecialWorkspace
-                                                    specialWindow.pressed = false
-                                                    specialWindow.Drag.active = false
-                                                    specialWindow.dragInProgress = false
-                                                    root.draggingFromWorkspace = -1
-                                                    root.draggingTargetWorkspace = -1
-                                                    root.draggingTargetSpecialWorkspace = ""
-                                                    if (targetSpecialWorkspace === root.createSpecialWorkspaceTarget) {
-                                                        const createdName = root.nextSpecialWorkspaceName()
-                                                        OverviewService.moveToSpecial(specialWindow.windowData?.address, createdName)
-                                                        specialWindow.returnToHomeParent()
-                                                        specialWindow.x = specialWindow.initX
-                                                        specialWindow.y = specialWindow.initY
-                                                    } else if (targetSpecialWorkspace && targetSpecialWorkspace !== specialWorkspaceTile.specialName) {
-                                                        OverviewService.moveToSpecial(specialWindow.windowData?.address, targetSpecialWorkspace)
-                                                        specialWindow.returnToHomeParent()
-                                                        specialWindow.x = specialWindow.initX
-                                                        specialWindow.y = specialWindow.initY
-                                                    } else if (targetWorkspace !== -1) {
-                                                        OverviewService.moveToWorkspace(specialWindow.windowData?.address, targetWorkspace)
-                                                        specialWindow.returnToHomeParent()
-                                                        specialWindow.x = specialWindow.initX
-                                                        specialWindow.y = specialWindow.initY
-                                                    } else {
-                                                        specialWindow.returnToHomeParent()
-                                                        specialWindow.x = specialWindow.initX
-                                                        specialWindow.y = specialWindow.initY
-                                                    }
-                                                }
-                                                onClicked: (event) => {
-                                                    if (!specialWindow.windowData) return;
-                                                    if (event.button === Qt.LeftButton) {
-                                                        OverviewService.close()
-                                                        OverviewService.focusWindow(specialWindow.windowData.address)
-                                                        event.accepted = true
-                                                    } else if (event.button === Qt.MiddleButton) {
-                                                        OverviewService.closeWindow(specialWindow.windowData.address)
-                                                        event.accepted = true
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                specialName: modelData
+                                host: root
+                                isActive: root.specialIsActive(modelData)
+                                isDropTarget: root.draggingTargetSpecialWorkspace === modelData
+                                onActivated: OverviewService.activateSpecial(specialName)
+                                onDropEntered: root.setDropTargetSpecial(specialName)
+                                onDropExited: root.clearDropTargetSpecial(specialName)
+                                onDropped: (drop) => root.finishDrop(drop, -1, modelData)
                             }
                         }
 
-                        Rectangle { // Crear un special workspace nuevo
-                            id: createSpecialWorkspaceTile
-                            implicitWidth: root.specialWorkspaceTileWidth
-                            implicitHeight: root.specialWorkspaceTileHeight
-                            radius: AppTheme.radiusLarge * root.scale
-                            color: root.draggingTargetSpecialWorkspace === root.createSpecialWorkspaceTarget
-                                ? Qt.alpha(root.activeBorderColor, 0.5)
-                                : Qt.alpha(Qt.lighter(AppTheme.bg, 1.18), root.workspaceOpacity)
-                            border.width: 1
-                            border.color: root.draggingTargetSpecialWorkspace === root.createSpecialWorkspaceTarget
-                                ? Qt.alpha(root.activeBorderColor, 0.96)
-                                : Qt.alpha(AppTheme.color4, 0.4)
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: root.draggingTargetSpecialWorkspace === root.createSpecialWorkspaceTarget ? "Release" : "+"
-                                font.family: AppTheme.fontLayout
-                                font.pixelSize: root.workspaceNumberSize * root.scale
-                                font.weight: Font.DemiBold
-                                color: Qt.alpha(AppTheme.fg, 0.92)
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                acceptedButtons: Qt.LeftButton
-                                onClicked: {
-                                    const createdName = root.nextSpecialWorkspaceName()
-                                    OverviewService.close()
-                                    OverviewService.toggleSpecial(createdName)
-                                }
-                            }
-
-                            DropArea {
-                                anchors.fill: parent
-                                onEntered: {
-                                    root.draggingTargetWorkspace = -1
-                                    root.draggingTargetSpecialWorkspace = root.createSpecialWorkspaceTarget
-                                }
-                                onExited: {
-                                    if (root.draggingTargetSpecialWorkspace === root.createSpecialWorkspaceTarget)
-                                        root.draggingTargetSpecialWorkspace = ""
-                                }
-                            }
+                        SpecialGear {
+                            host: root
+                            isCreate: true
+                            isDropTarget: root.draggingTargetSpecialWorkspace === root.createSpecialWorkspaceTarget
+                            onActivated: OverviewService.activateSpecial(root.nextSpecialWorkspaceName())
+                            onDropEntered: root.setDropTargetSpecial(root.createSpecialWorkspaceTarget)
+                            onDropExited: root.clearDropTargetSpecial(root.createSpecialWorkspaceTarget)
+                            onDropped: (drop) => root.finishDrop(drop, -1, root.createSpecialWorkspaceTarget)
                         }
                     }
                 }
             }
         }
 
-        Item { // Ventanas e indicador del workspace activo
-            id: windowSpace
-            anchors.centerIn: parent
-            implicitWidth: contentLayout.implicitWidth
-            implicitHeight: contentLayout.implicitHeight
-
-            // Cambiar de workspace con la rueda del ratón.
-            WheelHandler {
-                target: null
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: (event) => {
-                    const deltaY = event.angleDelta.y;
-                    if (!deltaY) return;
-                    root.stepWorkspace(deltaY > 0 ? -1 : 1);
-                    event.accepted = true;
-                }
-            }
-
-            Repeater { // Ventanas normales del grupo visible
-                model: ScriptModel {
-                    values: {
-                        return ToplevelManager.toplevels.values.filter((toplevel) => {
-                            const address = `0x${toplevel.HyprlandToplevel.address}`;
-                            const win = windowByAddress[address];
-                            if (root.isSpecialWorkspace(win)) return false;
-                            const minWorkspace = root.workspaceGroup * root.workspacesShown + 1;
-                            const maxWorkspace = (root.workspaceGroup + 1) * root.workspacesShown;
-                            return (minWorkspace <= win?.workspace?.id && win?.workspace?.id <= maxWorkspace);
-                        }).sort((a, b) => {
-                            // Mismo orden de apilado que Hyprland.
-                            const addrA = `0x${a.HyprlandToplevel.address}`;
-                            const addrB = `0x${b.HyprlandToplevel.address}`;
-                            const winA = windowByAddress[addrA];
-                            const winB = windowByAddress[addrB];
-                            if (winA?.pinned !== winB?.pinned) return winA?.pinned ? 1 : -1;
-                            if (winA?.floating !== winB?.floating) return winA?.floating ? 1 : -1;
-                            return (winB?.focusHistoryID ?? 0) - (winA?.focusHistoryID ?? 0);
-                        });
-                    }
-                }
-                delegate: WindowCard {
-                    id: window
-                    required property var modelData
-                    required property int index
-                    property int monitorId: windowData?.monitor
-                    property var monitor: HyprlandData.monitors.find(m => m.id === monitorId)
-                    property var address: `0x${modelData.HyprlandToplevel.address}`
-                    windowData: windowByAddress[address]
-                    toplevel: modelData
-                    monitorData: monitor
-                    widgetMonitorData: root.monitorData
-                    scale: root.scale
-                    availableWorkspaceWidth: root.workspaceImplicitWidth
-                    availableWorkspaceHeight: root.workspaceImplicitHeight
-                    widgetMonitorId: root.monitor.id
-                    recaptureToken: root.previewRecaptureToken
-
-                    readonly property bool atInitPosition: (initX == x && initY == y)
-                    readonly property int workspaceColIndex: root.getWorkspaceColumn(windowData?.workspace?.id)
-                    readonly property int workspaceRowIndex: root.getWorkspaceRow(windowData?.workspace?.id)
-                    readonly property int visibleWorkspaceRowIndex: root.getVisibleRowPosition(workspaceRowIndex)
-                    xOffset: (root.workspaceImplicitWidth + workspaceSpacing) * workspaceColIndex
-                    yOffset: (root.workspaceImplicitHeight + workspaceSpacing) * visibleWorkspaceRowIndex
-
-                    z: atInitPosition ? (root.windowZ + index) : root.windowDraggingZ
-
-                    Drag.hotSpot.x: targetWindowWidth / 2
-                    Drag.hotSpot.y: targetWindowHeight / 2
-
-                    MouseArea {
-                        id: dragArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onEntered: hovered = true
-                        onExited: hovered = false
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                        drag.target: parent
-                        onPressed: (mouse) => {
-                            root.draggingFromWorkspace = windowData?.workspace?.id
-                            root.draggingTargetSpecialWorkspace = ""
-                            window.pressed = true
-                            window.Drag.active = true
-                            window.Drag.source = window
-                            window.Drag.hotSpot.x = mouse.x
-                            window.Drag.hotSpot.y = mouse.y
-                        }
-                        onReleased: {
-                            const targetWorkspace = root.draggingTargetWorkspace
-                            const targetSpecialWorkspace = root.draggingTargetSpecialWorkspace
-                            window.pressed = false
-                            window.Drag.active = false
-                            root.draggingFromWorkspace = -1
-                            root.draggingTargetWorkspace = -1
-                            root.draggingTargetSpecialWorkspace = ""
-                            if (targetSpecialWorkspace === root.createSpecialWorkspaceTarget) {
-                                const createdName = root.nextSpecialWorkspaceName()
-                                OverviewService.moveToSpecial(windowData?.address, createdName)
-                                updateWindowPosition.restart()
-                            } else if (targetSpecialWorkspace && targetSpecialWorkspace !== root.specialWorkspaceName(windowData)) {
-                                OverviewService.moveToSpecial(windowData?.address, targetSpecialWorkspace)
-                                updateWindowPosition.restart()
-                            } else if (targetWorkspace !== -1 && targetWorkspace !== windowData?.workspace?.id) {
-                                OverviewService.moveToWorkspace(windowData?.address, targetWorkspace)
-                                updateWindowPosition.restart()
-                            } else {
-                                window.x = window.initX
-                                window.y = window.initY
-                            }
-                        }
-                        onClicked: (event) => {
-                            if (!windowData) return;
-                            if (event.button === Qt.LeftButton) {
-                                OverviewService.close()
-                                OverviewService.focusWindow(windowData.address)
-                                event.accepted = true
-                            } else if (event.button === Qt.MiddleButton) {
-                                OverviewService.closeWindow(windowData.address)
-                                event.accepted = true
-                            }
-                        }
-                    }
-
-                    // Tras mover una ventana, reposicionamos la tarjeta cuando
-                    // los datos de hyprctl se actualizan (async).
-                    Timer {
-                        id: updateWindowPosition
-                        interval: AppTheme.overviewRaceConditionDelay
-                        repeat: false
-                        running: false
-                        onTriggered: {
-                            window.x = Math.round(Math.max((windowData?.at[0] - (monitor?.x ?? 0) - (monitorData?.reserved?.[0] ?? 0)) * root.scale * window.widthRatio, 0) + xOffset)
-                            window.y = Math.round(Math.max((windowData?.at[1] - (monitor?.y ?? 0) - (monitorData?.reserved?.[1] ?? 0)) * root.scale * window.heightRatio, 0) + yOffset)
-                        }
-                    }
-                }
-            }
-
-            Rectangle { // Indicador del workspace activo
-                id: focusedWorkspaceIndicator
-                property int activeWorkspaceRowIndex: root.getWorkspaceRow(root.effectiveActiveWorkspaceId)
-                property int visibleActiveWorkspaceRowIndex: root.getVisibleRowPosition(activeWorkspaceRowIndex)
-                property int activeWorkspaceColIndex: root.getWorkspaceColumn(root.effectiveActiveWorkspaceId)
-                x: (root.workspaceImplicitWidth + workspaceSpacing) * activeWorkspaceColIndex
-                y: (root.workspaceImplicitHeight + workspaceSpacing) * visibleActiveWorkspaceRowIndex
-                z: root.windowDraggingZ - 1
-                width: root.workspaceImplicitWidth
-                height: root.workspaceImplicitHeight
-                color: "transparent"
-                radius: AppTheme.radiusLarge * root.scale
-                border.width: 2
-                border.color: root.activeBorderColor
-                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                Behavior on y { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            }
-        }
-
-        // Capa por encima de todo para las ventanas special arrastradas.
+        // Capa de drag por encima de todo el panel (ventanas de specials).
         Item {
-            id: specialWindowDragLayer
+            id: windowDragLayerItem
             anchors.fill: parent
-            z: root.windowDraggingZ + 1
+            z: 20
+        }
+    }
+
+    // Rueda del ratón: mueve el cursor de selección en orden de lectura.
+    WheelHandler {
+        target: null
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: (event) => {
+            if (OverviewService.interacting) return;
+            const deltaY = event.angleDelta.y;
+            if (!deltaY) return;
+            root.moveSelectionLinear(deltaY > 0 ? -1 : 1);
+            event.accepted = true;
         }
     }
 }

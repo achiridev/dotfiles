@@ -9,6 +9,7 @@
 //   4 = Energía (modos de energía + estado del sistema)
 //   5 = Notificaciones
 //   6 = Bloqueo (bóveda mecánica: fondo, estética, sonido y preview)
+//   7 = Overview (previews, engranajes, apariencia y atajos)
 // Cada sección es un widget independiente en widgets/control/. El panel es
 // PERMANENTE: no se auto-desactiva ni se cierra por foco.
 import QtQuick
@@ -39,7 +40,8 @@ FloatingWindow {
         { icon: String.fromCodePoint(0xf11c), label: "Teclado" },   // teclado RGB
         { icon: String.fromCodePoint(0xf0e7), label: "Energía" },
         { icon: String.fromCodePoint(0xf0f3), label: "Notificaciones" },
-        { icon: String.fromCodePoint(0xf023), label: "Bloqueo" }
+        { icon: String.fromCodePoint(0xf023), label: "Bloqueo" },
+        { icon: String.fromCodePoint(0xf009), label: "Overview" }
     ]
 
     // Identificador para la windowrule de Hyprland (float + center).
@@ -286,6 +288,10 @@ FloatingWindow {
                     Loader {
                         active: panel.currentSection === 6
                         sourceComponent: LockSection {}
+                    }
+                    Loader {
+                        active: panel.currentSection === 7
+                        sourceComponent: OverviewSection {}
                     }
                 }
             }

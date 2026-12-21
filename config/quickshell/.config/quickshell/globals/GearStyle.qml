@@ -375,6 +375,102 @@ QtObject {
     }
 
     // ============================================================
+    // Engranaje de fondo del Overview (marca de agua, sin cubo)
+    // ============================================================
+    // Silueta de baja opacidad + aro + marcas de acento. `t` (0..1) tiñe el
+    // metal hacia el acento cuando el workspace está activo/seleccionado.
+    function paintWatermark(ctx, w, h, R, toothH, teeth, t) {
+        const cx = w / 2;
+        const cy = h / 2;
+        const outer = root.outerRadius(R, toothH);
+        const base = root.baseRadius(R, toothH);
+        if (!(R > 0) || !(outer > 1.2) || teeth < 3)
+            return;
+        const rimInner = base - toothH * 0.58;
+        const pitch = (Math.PI * 2) / teeth;
+        const tint = root.mix(root.rim, root.accent, 0.35 * t);
+
+        // Halo ambiental
+        let g = ctx.createRadialGradient(cx, cy, base * 0.75, cx, cy, outer * 1.08);
+        g.addColorStop(0, root.fade(root.shadow, 0));
+        g.addColorStop(0.82, root.fade(root.shadow, 0.12 + 0.10 * t));
+        g.addColorStop(1, root.fade(root.shadow, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, outer * 1.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Silueta tenue
+        root.gearPath(ctx, cx, cy, R, toothH, teeth);
+        g = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+        g.addColorStop(0, root.fade(root.tone(root.face, 0.40, 0.18), 0.14 + 0.10 * t));
+        g.addColorStop(1, root.fade(root.shadow, 0.10 + 0.08 * t));
+        ctx.fillStyle = g;
+        ctx.fill();
+
+        // Aro recortado a la silueta
+        ctx.save();
+        root.gearPath(ctx, cx, cy, R, toothH, teeth);
+        ctx.clip();
+        root.annulus(ctx, cx, cy, outer + toothH * 0.5, rimInner);
+        g = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+        g.addColorStop(0, root.fade(root.tone(tint, 0.52, 0.18), 0.20 + 0.22 * t));
+        g.addColorStop(0.5, root.fade(tint, 0.14 + 0.18 * t));
+        g.addColorStop(1, root.fade(root.tone(tint, 0.28, 0.18), 0.12 + 0.16 * t));
+        ctx.fillStyle = g;
+        ctx.fill();
+
+        // Ranuras concéntricas del aro
+        ctx.lineWidth = Math.max(1, toothH * 0.07);
+        ctx.strokeStyle = root.fade(root.shadow, 0.26 + 0.10 * t);
+        ctx.beginPath();
+        ctx.arc(cx, cy, (rimInner + base) / 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = root.fade(root.highlight, 0.10 + 0.10 * t);
+        ctx.beginPath();
+        ctx.arc(cx, cy, (rimInner + base) / 2 + 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crestas iluminadas de los dientes
+        for (let i = 0; i < teeth; ++i) {
+            const a = -Math.PI / 2 + i * pitch;
+            ctx.lineWidth = Math.max(1, toothH * 0.08);
+            ctx.strokeStyle = root.fade(root.highlight, 0.14 + 0.18 * t);
+            ctx.beginPath();
+            ctx.arc(cx, cy, outer - 1.5, a - pitch * root.tipFrac / 2, a + pitch * root.tipFrac / 2);
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        // Bisel y ranura de raíz
+        ctx.lineWidth = Math.max(1, toothH * 0.08);
+        ctx.strokeStyle = root.fade(root.shadow, 0.30);
+        ctx.beginPath();
+        ctx.arc(cx, cy, rimInner, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1, toothH * 0.09);
+        ctx.strokeStyle = root.fade(root.shadow, 0.34);
+        ctx.beginPath();
+        ctx.arc(cx, cy, base, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = root.fade(root.highlight, 0.10 + 0.08 * t);
+        ctx.beginPath();
+        ctx.arc(cx, cy, base + 2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Marcas de acento en los valles (orientación del engranaje)
+        ctx.lineWidth = Math.max(1, toothH * 0.07);
+        ctx.strokeStyle = root.fade(root.mix(root.accent, AppTheme.fg, 0.2), 0.18 + 0.42 * t);
+        for (let i = 0; i < teeth; ++i) {
+            const a = -Math.PI / 2 + (i + 0.5) * pitch;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * (rimInner + 1), cy + Math.sin(a) * (rimInner + 1));
+            ctx.lineTo(cx + Math.cos(a) * (base - 1), cy + Math.sin(a) * (base - 1));
+            ctx.stroke();
+        }
+    }
+
+    // ============================================================
     // Mini-engranaje del picker (imagen dentro, sin cubo visible)
     // ============================================================
     // `t` = progreso de foco 0..1 (tiñe el aro y el contorno de accent).

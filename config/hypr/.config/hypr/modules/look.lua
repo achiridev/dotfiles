@@ -79,7 +79,7 @@ hl.config({
 hl.layer_rule({
 	name = "overview-blur",
 	match = { namespace = "^quickshell:overview-blur$" },
-	blur = false,
+	blur = true,
 	ignore_alpha = 0.2,
 })
 

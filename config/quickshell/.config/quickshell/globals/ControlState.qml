@@ -45,6 +45,7 @@ Singleton {
     //   0 = Componentes  1 = Colores (Wallust)  2 = Audio
     //   3 = Teclado (Acer RGB)  4 = Energía
     //   5 = Notificaciones  6 = Bloqueo (bóveda mecánica)
+    //   7 = Overview (previews, engranajes, apariencia y atajos)
     // ============================================================
     property int panelSection: 0
 
@@ -59,6 +60,7 @@ Singleton {
     function openColors() { root.openSection(1) }
     function openAudio() { root.openSection(2) }
     function openKeyboard() { root.openSection(3) }
+    function openOverviewSettings() { root.openSection(7) }
 
     // Modo previo de la marca de agua "Activar Linux": al desactivar Activate
     // se fuerza activateMode=0 y se guarda el anterior para restaurarlo al

@@ -14,10 +14,40 @@ Singleton {
     id: root
 
     property bool overviewOpen: false
+    // Verdadero mientras se arrastra una ventana dentro del overview: la
+    // pérdida de foco no debe cerrarlo a mitad del drag.
+    property bool interacting: false
 
-    function open() { root.overviewOpen = true }
-    function close() { root.overviewOpen = false }
-    function toggle() { root.overviewOpen = !root.overviewOpen }
+    function open() {
+        root.interacting = false
+        root.overviewOpen = true
+    }
+    function close() {
+        root.interacting = false
+        root.overviewOpen = false
+    }
+    function toggle() {
+        if (root.overviewOpen) root.close()
+        else root.open()
+    }
+
+    // Activar = despachar el foco y cerrar el overview. El orden importa:
+    // primero se enfoca el destino y luego se baja la capa para que el foco
+    // vuelva a la ventana/workspace correcto.
+    function activateWorkspace(id) {
+        root.focusWorkspace(id)
+        root.close()
+    }
+
+    function activateWindow(address) {
+        root.focusWindow(address)
+        root.close()
+    }
+
+    function activateSpecial(name) {
+        root.toggleSpecial(name)
+        root.close()
+    }
 
     function focusWorkspace(id) {
         Hyprland.dispatch(`hl.dsp.focus({workspace = ${id}})`);
@@ -28,7 +58,7 @@ Singleton {
     }
 
     function closeWindow(address) {
-        Hyprland.dispatch(`hl.dsp.window.close('address:${address}')`);
+        Hyprland.dispatch(`hl.dsp.window.close({window = 'address:${address}'})`);
     }
 
     function moveToWorkspace(address, id) {

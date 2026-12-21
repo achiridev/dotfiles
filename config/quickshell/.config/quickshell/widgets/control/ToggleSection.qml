@@ -258,7 +258,9 @@ Item {
                 description: "Vista general de ventanas y espacios"
                 icon: String.fromCodePoint(0xf009)
                 active: ControlState.overviewEnabled
+                hasConfig: true
                 onToggleRequested: ControlState.overviewEnabled = !ControlState.overviewEnabled
+                onConfigRequested: ControlState.setSection(7)
             }
 
             ComponentCard {
