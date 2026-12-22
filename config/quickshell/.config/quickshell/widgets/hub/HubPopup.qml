@@ -263,7 +263,7 @@ PopupWindow {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
-                            text: "Abre Glassy Music y aparecerá aquí."
+                            text: "Abre Aeri (ytm-rs) y aparecerá aquí."
                             font.family: AppTheme.fontLayout
                             font.pixelSize: AppTheme.fontSmall
                             color: AppTheme.textSecondary
@@ -293,7 +293,7 @@ PopupWindow {
                                 }
 
                                 Text {
-                                    text: "Abrir Glassy Music"
+                                    text: "Abrir Aeri (ytm-rs)"
                                     font.family: AppTheme.fontLayout
                                     font.pixelSize: AppTheme.fontSmall
                                     font.weight: Font.Bold

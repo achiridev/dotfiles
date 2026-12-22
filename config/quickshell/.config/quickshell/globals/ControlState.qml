@@ -23,7 +23,6 @@ Singleton {
     property bool wallpapersEnabled: true
     property bool launcherEnabled: true
     property bool activateEnabled: true
-    property bool visualizerEnabled: true
     property bool notificationsEnabled: true
     property bool clipboardEnabled: true
 
@@ -91,7 +90,6 @@ Singleton {
         root.wallpapersEnabled = SettingsService.wallpapersEnabled
         root.launcherEnabled = SettingsService.launcherEnabled
         root.activateEnabled = SettingsService.activateEnabled
-        root.visualizerEnabled = SettingsService.visualizerEnabled
         root.notificationsEnabled = SettingsService.notificationsEnabled
         root.clipboardEnabled = SettingsService.clipboardEnabled
     }
@@ -131,10 +129,6 @@ Singleton {
     }
     // Ya no hay ventana de centro de notificaciones que cerrar; el popup de
     // hover se gestiona solo con visible + el HoverHandler de la campana.
-    onVisualizerEnabledChanged: {
-        SettingsService.visualizerEnabled = root.visualizerEnabled
-        SettingsService.scheduleSave()
-    }
     onNotificationsEnabledChanged: {
         SettingsService.notificationsEnabled = root.notificationsEnabled
         SettingsService.scheduleSave()

@@ -37,7 +37,6 @@ Singleton {
     property bool wallpapersEnabled: true
     property bool launcherEnabled: true
     property bool activateEnabled: true
-    property bool visualizerEnabled: true
     property bool notificationsEnabled: true
     property bool clipboardEnabled: true
     property bool dndEnabled: false
@@ -99,7 +98,6 @@ Singleton {
         "wallpapersEnabled",
         "launcherEnabled",
         "activateEnabled",
-        "visualizerEnabled",
         "notificationsEnabled",
         "clipboardEnabled",
         "dndEnabled",
@@ -270,7 +268,6 @@ Singleton {
     onWallpapersEnabledChanged: _onChanged()
     onLauncherEnabledChanged: _onChanged()
     onActivateEnabledChanged: _onChanged()
-    onVisualizerEnabledChanged: _onChanged()
     onNotificationsEnabledChanged: _onChanged()
     onClipboardEnabledChanged: _onChanged()
     onDndEnabledChanged: _onChanged()

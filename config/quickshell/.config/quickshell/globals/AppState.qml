@@ -13,26 +13,34 @@ QtObject {
     }
 
     // ==========================================
-    // MUSIC (Glassy Music / YouTube Music via MPRIS)
+    // MUSIC (Aeri / ytm-rs, Glassy Music y YouTube Music vía MPRIS)
     // ==========================================
     // Comando que lanza el reproductor de música.
-    //   - Glassy Music:   "glassy-music-nankill" (app de YouTube Music)
+    //   - Aeri (ytm-rs):  "ytm-rs" (principal)
+    //   - Glassy Music:   "glassy-music-nankill" (respaldo)
     //   - Zen / Firefox:  "zen-browser" (o "firefox")
     //   - Brave dedicado: "brave --user-data-dir=$HOME/.config/brave-music"
-    // (la URL de music.youtube.com se concatena al abrir desde el widget)
-    property string musicOpenCommand: "glassy-music-nankill"
+    // La URL de music.youtube.com se concatena solo si musicOpenAppendUrl
+    // (los reproductores nativos como ytm-rs no la necesitan).
+    property string musicOpenCommand: "ytm-rs"
+    property bool musicOpenAppendUrl: false
 
-    // Selector de ventana para enfocar el reproductor con hyprctl.
+    // Selector de ventana de respaldo para enfocar el reproductor con hyprctl.
     // Hyprland 0.55+ usa dispatch Lua: hl.dsp.focus({window="<selector>"}).
-    // El selector es regex full-match (requiere .* alrededor); encaja con el
-    // título de Glassy Music ("... | YouTube Music") y con el de la web.
-    property string musicFocusSelector: "title:.*YouTube Music.*"
+    // El selector es regex full-match. MprisService elige uno más específico
+    // según el player activo; esto es solo el fallback cuando no se reconoce.
+    property string musicFocusSelector: "class:^(ytm-rs|glassymusic.nankill|firefox|zen|brave-browser|Brave-browser)$"
+
+    // Apps nativas de música que no exponen xesam:url (se detectan por identidad,
+    // desktopEntry o nombre de bus MPRIS).
+    property list<string> musicNativePlayerIdentities: ["Aeri", "ytm-rs", "Glassy Music"]
+    property list<string> musicNativePlayerDesktopEntries: ["ytm-rs", "glassy-music-nankill", "glassy-music"]
+    property list<string> musicNativePlayerDbusTokens: ["ytm_rs", "glassy", "aeri"]
 
     // Familia Chromium (Brave) no expone la URL de la pestaña en MPRIS,
     // así que no podemos filtrar por dominio. Con una instancia dedicada
     // de música (proceso aparte) el filtro se delega a la identidad.
-    // "Glassy Music" se añade como red de seguridad: si MPRIS pierde
-    // xesam:url durante la carga de metadata, el widget no cae al estado vacío.
+    // "Glassy Music" se mantiene como red de seguridad.
     property bool musicAllowChromiumBrowsers: true
     property list<string> musicTrustedBrowserIdentities: ["Brave", "Chromium", "Glassy Music"]
 

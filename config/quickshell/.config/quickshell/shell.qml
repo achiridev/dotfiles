@@ -6,7 +6,6 @@ import Quickshell.Wayland
 import qs.globals
 import qs.windows.bar
 import qs.windows.control
-import qs.windows.visualizer
 import qs.windows.overview
 import qs.windows.wallpapers
 import qs.windows.launcher
@@ -29,23 +28,6 @@ ShellRoot {
         id: toastHostLoader
         active: ControlState.notificationsEnabled
         sourceComponent: NotificationToastHost {}
-    }
-
-    Variants {
-        model: Quickshell.screens
-        delegate: Component {
-            Loader {
-                id: visualizerLoader
-                active: ControlState.visualizerEnabled
-                // Variants inyecta `modelData` (el monitor) a la raíz del
-                // delegate. La reenviamos a la ventana instanciada al cargar.
-                property var modelData: undefined
-                sourceComponent: VisualizerWindow {}
-                onLoaded: {
-                    if (item) item.screen = visualizerLoader.modelData
-                }
-            }
-        }
     }
 
     Loader {

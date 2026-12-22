@@ -1,7 +1,9 @@
 // services/MprisService.qml
 // Servicio MPRIS orientado a YouTube Music.
 //
-// Filtra los players del bus para quedarse SOLO con YouTube Music:
+// Filtra los players del bus para quedarse con la música de YouTube Music:
+//   - Apps nativas sin xesam:url: Aeri/ytm-rs (identidad "Aeri", desktopEntry
+//     "ytm-rs") y Glassy Music (identidad "Glassy Music", respaldo).
 //   - Firefox/Zen exponen "xesam:url" (la URL de la pestaña) en metadata, así que
 //     detectamos con exactitud music.youtube.com y nunca videos de youtube.com.
 //   - Chromium/Brave NO exponen la URL de la pestaña (bug conocido); se aceptan
@@ -41,18 +43,72 @@ Singleton {
         );
     }
 
-    // El corazón del requisito "solo YouTube Music".
+    // Normaliza texto para comparaciones de identidad/desktopEntry/bus.
+    function norm(s) {
+        return (s ?? "").toString().trim().toLowerCase();
+    }
+
+    function matchesAny(list, value) {
+        const v = root.norm(value);
+        if (v.length === 0 || !list) return false;
+        for (let i = 0; i < list.length; i++) {
+            if (root.norm(list[i]) === v) return true;
+        }
+        return false;
+    }
+
+    // ytm-rs / Aeri: identidad "Aeri", desktopEntry "ytm-rs", bus ...ytm_rs.
+    function isYtmRs(p) {
+        if (!p) return false;
+        const id = root.norm(p.identity);
+        const entry = root.norm(p.desktopEntry);
+        const bus = root.norm(p.dbusName);
+        return id === "aeri"
+            || id === "ytm-rs"
+            || entry === "ytm-rs"
+            || bus.includes("ytm_rs");
+    }
+
+    // Glassy Music (Electron/Chromium): identidad "Glassy Music",
+    // desktopEntry glassy-music-nankill, bus ...glassy...
+    function isGlassyMusic(p) {
+        if (!p) return false;
+        const id = root.norm(p.identity);
+        const entry = root.norm(p.desktopEntry);
+        const bus = root.norm(p.dbusName);
+        return id === "glassy music"
+            || entry.startsWith("glassy")
+            || bus.includes("glassy");
+    }
+
+    // Apps nativas que no exponen xesam:url (ytm-rs, Glassy Music) o que
+    // coinciden con las listas configuradas en AppState.
+    function isNativeMusicPlayer(p) {
+        if (!p) return false;
+        if (root.isYtmRs(p) || root.isGlassyMusic(p)) return true;
+        if (root.matchesAny(AppState.musicNativePlayerIdentities, p.identity)) return true;
+        if (root.matchesAny(AppState.musicNativePlayerDesktopEntries, p.desktopEntry)) return true;
+        const bus = root.norm(p.dbusName);
+        for (let i = 0; i < AppState.musicNativePlayerDbusTokens.length; i++) {
+            const token = root.norm(AppState.musicNativePlayerDbusTokens[i]);
+            if (token.length > 0 && bus.includes(token)) return true;
+        }
+        return false;
+    }
+
+    // El corazón del requisito "solo YouTube Music":
+    //   1. Si hay xesam:url (Firefox/Zen, plasma-integration) manda la URL.
+    //   2. Apps nativas sin URL (Aeri/ytm-rs, Glassy Music) se aceptan.
+    //   3. Chromium/Brave sin URL: allowlist (instancia dedicada de música).
     function isYouTubeMusic(p) {
         if (!p) return false;
         const url = p.metadata?.["xesam:url"] ?? "";
         if (typeof url === "string" && url.length > 0) {
-            // Firefox / Zen: la URL de la pestaña viaja en la metadata.
             return url.startsWith("https://music.youtube.com/") || url.startsWith("http://music.youtube.com/");
         }
-        // Chromium / Brave: sin URL de pestaña. Solo aceptable si la identidad
-        // está en la allowlist (instancia dedicada de música).
+        if (root.isNativeMusicPlayer(p)) return true;
         return AppState.musicAllowChromiumBrowsers
-            && AppState.musicTrustedBrowserIdentities.includes(p.identity);
+            && root.matchesAny(AppState.musicTrustedBrowserIdentities, p.identity);
     }
 
     function isMusicPlayer(p) {
@@ -61,6 +117,14 @@ Singleton {
 
     function musicPlayers() {
         return Mpris.players.values.filter(p => root.isMusicPlayer(p));
+    }
+
+    // Prioridad cuando hay varios players de música a la vez:
+    // ytm-rs (principal) > Glassy Music (respaldo) > navegador.
+    function playerPriority(p) {
+        if (root.isYtmRs(p)) return 0;
+        if (root.isGlassyMusic(p)) return 1;
+        return 2;
     }
 
     // ================================================================
@@ -75,10 +139,31 @@ Singleton {
 
     function nextCandidate() {
         const players = root.musicPlayers();
+        let best = null;
         for (const p of players) {
-            if (p.isPlaying) return p;
+            if (!p.isPlaying) continue;
+            if (best === null || root.playerPriority(p) < root.playerPriority(best)) best = p;
         }
-        return players[0] ?? null;
+        if (best !== null) return best;
+        for (const p of players) {
+            if (best === null || root.playerPriority(p) < root.playerPriority(best)) best = p;
+        }
+        return best;
+    }
+
+    function shouldTakeOver(p) {
+        if (!root.isMusicPlayer(p)) return false;
+        const current = root.trackedPlayer;
+        if (current === p) return true;
+        if (!p.isPlaying) return current === null;
+        if (current === null || !current.isPlaying) return true;
+        return root.playerPriority(p) < root.playerPriority(current);
+    }
+
+    function __reevaluate(p) {
+        if (!root.isMusicPlayer(p)) return;
+        if (root.shouldTakeOver(p)) root.setActive(p);
+        if (root.activePlayer === p) root.updateTrack();
     }
 
     function setActive(p) {
@@ -90,7 +175,7 @@ Singleton {
         root.trackedPlayer = p;
     }
 
-    // Sigue a cada player real; solo asigna a YT Music.
+    // Sigue a cada player real; solo asigna si es de música.
     Instantiator {
         model: Mpris.players
 
@@ -99,9 +184,7 @@ Singleton {
             target: modelData
 
             Component.onCompleted: {
-                if (root.trackedPlayer === null && root.isMusicPlayer(modelData) && modelData.isPlaying) {
-                    root.setActive(modelData);
-                }
+                if (root.shouldTakeOver(modelData)) root.setActive(modelData);
             }
 
             Component.onDestruction: {
@@ -113,9 +196,15 @@ Singleton {
             function onPlaybackStateChanged() {
                 if (!root.isMusicPlayer(modelData)) return;
                 if (modelData.isPlaying) {
-                    root.setActive(modelData);
+                    if (root.shouldTakeOver(modelData)) root.setActive(modelData);
                 }
             }
+
+            // La identidad/desktopEntry/metadata pueden llegar después del
+            // registro del bus (sobre todo al arrancar la app): reevaluar.
+            function onIdentityChanged() { root.__reevaluate(modelData); }
+            function onDesktopEntryChanged() { root.__reevaluate(modelData); }
+            function onMetadataChanged() { root.__reevaluate(modelData); }
         }
     }
 
@@ -130,6 +219,7 @@ Singleton {
             root.updateTrack();
             root.__reverse = r;
         }
+        function onMetadataChanged() { root.updateTrack(); }
     }
 
     onActivePlayerChanged: root.updateTrack()
@@ -297,20 +387,37 @@ Singleton {
 
     function openYouTubeMusic() {
         const parts = AppState.musicOpenCommand.split(/\s+/).filter(s => s.length > 0).map(root.__expand);
-        parts.push("https://music.youtube.com/");
+        if (AppState.musicOpenAppendUrl) parts.push("https://music.youtube.com/");
         root.openProcess.running = false;
         root.openProcess.command = parts;
         root.openProcess.running = true;
     }
 
+    // Regex de clase de ventana (Hyprland) según el player activo.
+    // Se evitan escapes Lua (\) usando clases sin caracteres especiales.
+    function windowClassRegex(p) {
+        if (!p) return "";
+        if (root.isYtmRs(p)) return "^ytm-rs$";
+        if (root.isGlassyMusic(p)) return "^glassymusic.nankill$";
+        const id = root.norm(p.identity);
+        if (id.includes("firefox")) return "^(firefox|firefox-esr)$";
+        if (id.includes("zen")) return "^(zen|zen-browser)$";
+        if (id.includes("brave")) return "^[Bb]rave[-bB]rowser$";
+        if (id.includes("chromium")) return "^[Cc]hromium$";
+        return "";
+    }
+
     function focusPlayer() {
-        if (AppState.musicFocusSelector === "") return;
+        let selector = AppState.musicFocusSelector;
+        const cls = root.windowClassRegex(root.activePlayer);
+        if (cls.length > 0) selector = "class:" + cls;
+        if (selector === "") return;
         root.miscProcess.running = false;
         // Hyprland 0.55+ usa dispatch Lua; la sintaxis legacy
         // (focuswindow class:...) falla en silencio.
         root.miscProcess.command = [
             "hyprctl", "dispatch",
-            'hl.dsp.focus({window="' + AppState.musicFocusSelector + '"})'
+            'hl.dsp.focus({window="' + selector + '"})'
         ];
         root.miscProcess.running = true;
     }

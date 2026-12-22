@@ -60,14 +60,6 @@ Singleton
         const _recording = [];
 
         for (const node of nodes) {
-            // cava se excluye del tracking de PipeWire: enlazar su nodo hace
-            // que quickshell crashee (SEGV en pw_proxy_destroy, issue #529)
-            // cuando el nodo desaparece al matar cava. `node.name` viene de
-            // initProps (eager, no fuerza bind), así que cava nunca queda
-            // bound y su teardown es seguro.
-            const nodeName = node.name || "";
-            if (nodeName.includes("cava")) continue;
-
             if (!node.audio) continue; // solo nodos de audio
 
             if (node.isStream) {

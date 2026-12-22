@@ -288,14 +288,6 @@ Item {
             }
 
             ComponentCard {
-                title: "Visualizer"
-                description: "Visualizador de audio en la barra"
-                icon: String.fromCodePoint(0xf145)
-                active: ControlState.visualizerEnabled
-                onToggleRequested: ControlState.visualizerEnabled = !ControlState.visualizerEnabled
-            }
-
-            ComponentCard {
                 title: "Notificaciones"
                 description: "Toasts, No molestar e historial"
                 icon: String.fromCodePoint(0xf0f3)
