@@ -258,24 +258,28 @@ Item {
         MouseArea {
             id: dragArea
             anchors.fill: parent
+            // Estado propio del arrastre: buscar propiedades en el padre sin
+            // id provocaba ReferenceError ("_dragging is not defined").
+            property real dragStartX: 0
+            property bool dragging: false
             onClicked: dismiss()
             onPressed: {
-                if (!closing) {
-                    _dragStartX = mouseX;
-                    _dragging = true;
+                if (!toast.closing) {
+                    dragStartX = mouseX;
+                    dragging = true;
                 }
             }
             onMouseXChanged: {
-                if (_dragging && !closing) {
-                    const dx = mouseX - _dragStartX;
+                if (dragging && !toast.closing) {
+                    const dx = mouseX - dragStartX;
                     card.x = dx;
                     card.opacity = Math.max(0.3, 1 - Math.abs(dx) / 200);
                 }
             }
             onReleased: {
-                if (_dragging) {
-                    _dragging = false;
-                    const dx = mouseX - _dragStartX;
+                if (dragging) {
+                    dragging = false;
+                    const dx = mouseX - dragStartX;
                     if (Math.abs(dx) > 80) {
                         dismiss();
                     } else {

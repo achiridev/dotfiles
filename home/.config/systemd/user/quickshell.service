@@ -20,6 +20,9 @@ KillMode=process
 # hyprland.lua inyecta capacidades ambientales que rompen quickshell).
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
 Environment=XDG_RUNTIME_DIR=%t
+# Limita las arenas de malloc de glibc: con ~40 hilos (Qt/Wayland/PipeWire)
+# el valor por defecto crea varias arenas y fragmenta memoria anónima.
+Environment="GLIBC_TUNABLES=glibc.malloc.arena_max=2"
 
 [Install]
 WantedBy=graphical-session.target

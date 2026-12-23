@@ -53,6 +53,9 @@ Singleton {
         path: Qt.resolvedUrl("file:///tmp/qs-brightness-changed")
         blockLoading: true
         watchChanges: true
+        // El archivo solo existe tras el primer Fn+brillo; su ausencia no es
+        // un error (el watch sigue activo para detectar su creación).
+        printErrors: false
         onFileChanged: {
             root.maxFile.reload()
             root.actualFile.reload()

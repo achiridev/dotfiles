@@ -1,7 +1,8 @@
 // services/SearchEngine.qml
 // Búsqueda del launcher Gear. Filtra y rankea sobre AppModel.apps (name,
-// generic/keywords, exec, iniciales) y expone `targetOffset()` para que el
-// anillo alinee el top result en el hub. Ranking ligero y síncrono (M < 400).
+// generic/keywords, exec, iniciales) y vuelca los resultados en la vista
+// filtrada del anillo (AppModel.setSearchResults). Ranking ligero y síncrono
+// (M < 400).
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -23,6 +24,7 @@ Singleton {
             root.results = []
             root.searching = false
             root.empty = false
+            AppModel.setSearchResults(null)
             return
         }
 
@@ -54,6 +56,7 @@ Singleton {
         root.results = scored.map(x => x.app)
         root.searching = true
         root.empty = root.results.length === 0
+        AppModel.setSearchResults(root.results)
     }
 
     function clear() {
@@ -76,11 +79,13 @@ Singleton {
         return AppModel.apps.indexOf(root.results[0])
     }
 
-    // Reorienta el anillo: el top result queda en el hub.
+    // Reorienta el anillo: el top result queda en el hub (índice 0 de la
+    // vista filtrada del anillo).
     function alignToTop() {
-        const idx = root.targetOffset()
+        if (root.results.length === 0) return false
+        const idx = AppModel.ringApps.indexOf(root.results[0])
         if (idx < 0) return false
-        AppModel.alignToIndex(idx)
+        AppModel.offset = idx
         return true
     }
 }

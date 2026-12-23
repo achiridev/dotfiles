@@ -36,10 +36,14 @@ Scope {
     // Pre-calentado del QML del lock: instancia una copia invisible al arrancar
     // para que la compilación de LockScreen/Canvas y la decodificación del fondo
     // ya estén hechas la primera vez que se bloquea (medido: el primer frame
-    // pasa de ~140 ms a ~20-30 ms).
+    // pasa de ~140 ms a ~20-30 ms). Una vez que el lock real está confirmado
+    // (secure) se libera la copia para no retener su árbol/Canvas/imagen todo
+    // el tiempo; la compilación QML ya queda cacheada.
+    property bool lockWarmed: false
+
     Loader {
         id: lockWarmup
-        active: true
+        active: !root.lockWarmed
         visible: false
         width: 1
         height: 1
@@ -55,6 +59,10 @@ Scope {
     Connections {
         target: LockService
         function onPlaySound(name) { sounds.play(name) }
+        function onSecureChanged() {
+            if (LockService.locked && LockService.secure)
+                root.lockWarmed = true
+        }
     }
 
     // Solo se puede BLOQUEAR por IPC. Desbloquear es competencia exclusiva de

@@ -97,10 +97,19 @@ PopupWindow {
     implicitHeight: card.implicitHeight
     color: "transparent"
 
+    // Contenido perezoso: solo se instancia mientras el popup está visible.
+    readonly property real contentHeight: contentLoader.item ? contentLoader.item.implicitHeight : 0
+    property real lastContentHeight: 260
+    onContentHeightChanged: {
+        if (contentHeight > 0)
+            lastContentHeight = contentHeight
+    }
+
     Rectangle {
         id: card
         width: popup.implicitWidth
-        implicitHeight: layout.implicitHeight + (AppTheme.paddingLarge + AppTheme.paddingBase) * 2
+        implicitHeight: (contentLoader.item ? contentLoader.item.implicitHeight : popup.lastContentHeight)
+            + (AppTheme.paddingLarge + AppTheme.paddingBase) * 2
         radius: AppTheme.radiusLarge
         color: AppTheme.bgPopup
         border.width: 1
@@ -111,10 +120,21 @@ PopupWindow {
             id: hoverHandler
         }
 
-        ColumnLayout {
-            id: layout
+        Loader {
+            id: contentLoader
             anchors.fill: parent
             anchors.margins: AppTheme.paddingLarge + AppTheme.paddingBase
+            active: popup.shown || popup.requestOpen
+            sourceComponent: contentComponent
+        }
+    }
+
+    Component {
+        id: contentComponent
+
+        ColumnLayout {
+            id: layout
+            width: parent.width
             spacing: AppTheme.paddingLarge
 
             // ================= HEADER =================

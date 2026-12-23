@@ -23,9 +23,21 @@ Singleton {
     // [{path, name, icon, exec, keywords, terminal}]
     property bool loaded: false
     property bool loading: false
-    // Anillo: TODAS las apps se muestran en el engranaje (sin filtro de icono).
-    readonly property var ringApps: root.apps
+    // Anillo: todas las apps en modo normal; durante una búsqueda, solo los
+    // resultados coincidentes en orden de relevancia.
+    property bool searchActive: false
+    property var searchResults: []
+    readonly property var ringApps: root.searchActive ? root.searchResults : root.apps
     readonly property int ringCount: root.ringApps.length
+
+    // Activa/desactiva la vista filtrada del anillo. Pasar null (o undefined)
+    // vuelve a la lista completa de apps.
+    function setSearchResults(list) {
+        const active = list !== null && list !== undefined;
+        root.searchActive = active;
+        root.searchResults = active ? list : [];
+        root.offset = 0;
+    }
     // ============================================================
     // ESTADO: anillo
     // offset ∈ [0, ringCount): app del hub (diente 0). El diente k (0..N-1)

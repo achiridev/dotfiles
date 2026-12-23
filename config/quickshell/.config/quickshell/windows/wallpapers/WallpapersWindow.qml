@@ -103,6 +103,8 @@ Scope {
                     if (!grab.canBeActive)
                         return
                     grab.active = WallpaperService.open
+                    if (WallpaperService.open && appLoader.item)
+                        Qt.callLater(appLoader.item.forceActiveFocus)
                 }
             }
 
@@ -129,10 +131,19 @@ Scope {
                     }
                 }
 
-                WallpaperApp {
+                // El picker se instancia solo con la ventana abierta: libera
+                // el GridView/engranajes/miniaturas al cerrar.
+                Loader {
+                    id: appLoader
                     anchors.fill: parent
                     anchors.margins: AppTheme.paddingLarge
-                    focus: WallpaperService.open
+                    active: WallpaperService.open
+                    sourceComponent: Component {
+                        WallpaperApp {
+                            anchors.fill: parent
+                            focus: WallpaperService.open
+                        }
+                    }
                 }
             }
         }

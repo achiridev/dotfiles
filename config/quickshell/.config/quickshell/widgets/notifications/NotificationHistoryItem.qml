@@ -221,7 +221,7 @@ Item {
     Component {
         id: iconFromName
         IconImage {
-            source: item.sAppIcon
+            source: item.sAppIcon || ""
             width: 24; height: 24
         }
     }
@@ -255,7 +255,7 @@ Item {
             Image {
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectFit
-                source: imageLoader.imageSource
+                source: imageLoader.imageSource || ""
                 asynchronous: true
             }
         }

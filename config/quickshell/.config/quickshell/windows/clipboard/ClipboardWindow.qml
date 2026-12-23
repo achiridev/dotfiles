@@ -79,7 +79,8 @@ Scope {
                         grab.active = true
                         // Al mover el foco a este monitor, el TextInput local
                         // debe recuperar el foco de teclado.
-                        Qt.callLater(view.focusSearch)
+                        if (viewLoader.item)
+                            Qt.callLater(viewLoader.item.focusSearch)
                     } else if (!root.monitorIsFocused && grab.active) {
                         grab.active = false
                     }
@@ -94,8 +95,8 @@ Scope {
                     if (!grab.canBeActive)
                         return
                     grab.active = ClipboardState.open
-                    if (ClipboardState.open)
-                        view.focusSearch()
+                    if (ClipboardState.open && viewLoader.item)
+                        viewLoader.item.focusSearch()
                 }
             }
 
@@ -121,13 +122,21 @@ Scope {
                     }
                 }
 
-                ClipboardView {
-                    id: view
+                // La vista (lista + preview) solo se instancia con la ventana
+                // abierta; los datos siguen en ClipboardService/ClipboardState.
+                Loader {
+                    id: viewLoader
                     anchors.centerIn: parent
                     width: Math.min(ClipboardStyle.windowWidth,
                                     contentLayer.width - ClipboardStyle.outerMargin * 2)
                     height: Math.min(ClipboardStyle.windowHeight,
                                      contentLayer.height - ClipboardStyle.outerMargin * 2)
+                    active: ClipboardState.open
+                    sourceComponent: Component {
+                        ClipboardView {
+                            anchors.fill: parent
+                        }
+                    }
                 }
             }
         }

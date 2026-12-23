@@ -28,6 +28,21 @@ Scope {
             readonly property HyprlandMonitor monitor: Hyprland.monitorFor(root.screen)
             property bool monitorIsFocused: Hyprland.focusedMonitor?.id == monitor?.id
 
+            // Geometría intrínseca de GearRoot (misma fórmula) para mantener
+            // el layout estable mientras el Loader está inactivo.
+            readonly property real assemblyCx: AppTheme.launcherGearRadius
+                + AppTheme.launcherSatGap + AppTheme.launcherSatRadius
+            readonly property real assemblySatOuter: AppTheme.launcherSatRadius
+                + AppTheme.launcherSatToothH
+            readonly property real assemblyGearOuter: AppTheme.launcherGearRadius
+                + AppTheme.launcherGearToothH
+            readonly property real assemblyWidth: assemblyLoader.item
+                ? assemblyLoader.item.implicitWidth
+                : (assemblyCx + assemblySatOuter) * 2
+            readonly property real assemblyHeight: assemblyLoader.item
+                ? assemblyLoader.item.implicitHeight
+                : Math.max(assemblyGearOuter * 2, assemblySatOuter * 2)
+
             screen: modelData
             visible: LauncherState.open
 
@@ -62,9 +77,17 @@ Scope {
 
                 function onOpenChanged() {
                     if (LauncherState.open) {
+                        // Reset/refresco ANTES de instanciar GearRoot: así su
+                        // layoutSteady arranca en la página 0 sin transición
+                        // espuria. El contenido pesado se destruye al cerrar.
+                        SearchEngine.clear()
+                        AppModel.resetOffset()
+                        AppModel.refresh()
+                        assemblyLoader.active = true
                         delayedGrabTimer.start()
                     } else {
                         grab.active = false
+                        assemblyLoader.active = false
                     }
                 }
             }
@@ -91,8 +114,8 @@ Scope {
                     if (!grab.canBeActive)
                         return
                     grab.active = LauncherState.open
-                    if (LauncherState.open)
-                        assembly.focusSearch()
+                    if (LauncherState.open && assemblyLoader.item)
+                        assemblyLoader.item.focusSearch()
                 }
             }
 
@@ -116,8 +139,8 @@ Scope {
                 Rectangle {
                     id: assemblyHost
                     anchors.centerIn: parent
-                    width: assembly.implicitWidth
-                    height: assembly.implicitHeight
+                    width: root.assemblyWidth
+                    height: root.assemblyHeight
                     radius: AppTheme.radiusLarge
                     color: "transparent"
 
@@ -131,13 +154,21 @@ Scope {
                     Behavior on opacity { NumberAnimation { duration: AppTheme.wpAnimBase; easing.type: Easing.OutCubic } }
 
                     readonly property real fitScale: Math.max(0.28, Math.min(
-                        (contentLayer.width - AppTheme.paddingLarge * 2) / assembly.implicitWidth,
-                        (contentLayer.height - AppTheme.paddingLarge * 2) / assembly.implicitHeight))
+                        (contentLayer.width - AppTheme.paddingLarge * 2) / Math.max(1, root.assemblyWidth),
+                        (contentLayer.height - AppTheme.paddingLarge * 2) / Math.max(1, root.assemblyHeight)))
 
-                    GearRoot {
-                        id: assembly
-                        anchors.centerIn: parent
-                        focus: LauncherState.open
+                    // Solo existe mientras el launcher está abierto (controlado
+                    // en onOpenChanged para resetear AppModel antes de crear).
+                    Loader {
+                        id: assemblyLoader
+                        active: false
+                        anchors.fill: parent
+                        sourceComponent: Component {
+                            GearRoot {
+                                anchors.centerIn: parent
+                                focus: LauncherState.open
+                            }
+                        }
                     }
                 }
             }

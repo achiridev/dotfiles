@@ -120,6 +120,7 @@ Singleton {
                 remaining: 0,
                 history: true
             };
+            root._scheduleExpire();
 
             // Red de seguridad por memoria: se descarta la mas antigua al
             // superar historyLimit (500). No se nota en el uso normal.
@@ -206,7 +207,8 @@ Singleton {
     //
     // NO se usa Qt.callLater(fn, ms): el 2º argumento de callLater se PASA
     // a la función, no es un delay (se ejecutaría de inmediato). En su lugar
-    // hay un único Timer de barrido que revisa las fechas límite.
+    // hay un único Timer de un solo disparo programado para la próxima fecha
+    // límite real: en reposo (sin notificaciones con acciones) no despierta.
     //
     // API pública usada por los toasts:
     //   pauseExpire(id) / resumeExpire(id)  → hover del toast
@@ -214,12 +216,33 @@ Singleton {
     // ──────────────────────────────────────────────────────────────
     property var _expire: ({})
 
-    // Un solo Timer vigila todas las notificaciones vivas.
+    // Un solo Timer vigilando la próxima expiración (solo entradas con
+    // total > 0, es decir, notificaciones con acciones).
     Timer {
-        interval: 200
-        repeat: true
-        running: true
+        id: expireTimer
+        repeat: false
+        running: false
         onTriggered: root._sweepExpire()
+    }
+
+    function _scheduleExpire() {
+        const now = Date.now();
+        let next = Infinity;
+        for (const key in root._expire) {
+            const info = root._expire[key];
+            if (!info) continue;
+            if (info.total > 0 && !info.paused) {
+                const deadline = info.started + info.total;
+                if (deadline < next) next = deadline;
+            }
+        }
+        if (next === Infinity) {
+            expireTimer.stop();
+            return;
+        }
+        const delay = Math.max(1, Math.min(2147483647, next - now));
+        expireTimer.interval = delay;
+        expireTimer.restart();
     }
 
     // Devuelve la notificación viva por id, o null si ya se cerró.
@@ -250,6 +273,7 @@ Singleton {
             }
         }
         if (expired) root.syncHistoryModel();
+        root._scheduleExpire();
     }
 
     // Hover → pausa: congela el tiempo restante.
@@ -258,6 +282,7 @@ Singleton {
         if (!info || info.paused || info.total <= 0) return;
         info.paused = true;
         info.remaining = Math.max(0, info.started + info.total - Date.now());
+        root._scheduleExpire();
     }
 
     // Sale el hover → reanuda con el tiempo restante original.
@@ -276,6 +301,7 @@ Singleton {
             delete root._expire[id];
             root.syncHistoryModel();
         }
+        root._scheduleExpire();
     }
 
     function sentAt(id) {
@@ -374,6 +400,7 @@ Singleton {
             const info = root._expire[key];
             if (info && info.history && !alive[key]) delete root._expire[key];
         }
+        root._scheduleExpire();
     }
 
     Component.onCompleted: {

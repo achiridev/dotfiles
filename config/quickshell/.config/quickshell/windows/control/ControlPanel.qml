@@ -261,36 +261,38 @@ FloatingWindow {
                     Layout.fillHeight: true
                     currentIndex: panel.currentSection
 
+                    // `panel.shown` permanece true durante la animación de
+                    // cierre, así que la sección activa se libera al terminar.
                     Loader {
-                        active: panel.currentSection === 0
+                        active: panel.shown && panel.currentSection === 0
                         sourceComponent: ToggleSection {}
                     }
                     Loader {
-                        active: panel.currentSection === 1
+                        active: panel.shown && panel.currentSection === 1
                         sourceComponent: ColorSection {}
                     }
                     Loader {
-                        active: panel.currentSection === 2
+                        active: panel.shown && panel.currentSection === 2
                         sourceComponent: AudioSection {}
                     }
                     Loader {
-                        active: panel.currentSection === 3
+                        active: panel.shown && panel.currentSection === 3
                         sourceComponent: KeyboardSection {}
                     }
                     Loader {
-                        active: panel.currentSection === 4
+                        active: panel.shown && panel.currentSection === 4
                         sourceComponent: EnergySection {}
                     }
                     Loader {
-                        active: panel.currentSection === 5
+                        active: panel.shown && panel.currentSection === 5
                         sourceComponent: NotificationsSection {}
                     }
                     Loader {
-                        active: panel.currentSection === 6
+                        active: panel.shown && panel.currentSection === 6
                         sourceComponent: LockSection {}
                     }
                     Loader {
-                        active: panel.currentSection === 7
+                        active: panel.shown && panel.currentSection === 7
                         sourceComponent: OverviewSection {}
                     }
                 }

@@ -25,7 +25,11 @@ Scope {
                 required property var modelData
 
                 screen: modelData
-                visible: true
+                // Sin toasts no se mantiene una surface layer-shell transparente
+                // por monitor (aparece de nuevo en cuanto se apila el primero).
+                // `toastCount` es una propiedad QML reactiva: `toastStack` es
+                // un array JS y mutarlo con push/splice no emite señales.
+                visible: toastColumn.toastCount > 0
 
                 exclusiveZone: 0
                 WlrLayershell.namespace: "quickshell:toasts"
@@ -53,6 +57,7 @@ Scope {
                     spacing: AppTheme.notificationsToastGap
 
                     property var toastStack: []
+                    property int toastCount: 0
 
                     // Escuchar al SERVICIO (no al server): así llegan solo las
                 // notificaciones que pasaron los filtros (no tragadas por las
@@ -89,6 +94,7 @@ Scope {
 
                         if (toastObj) {
                             toastColumn.toastStack.push(toastObj);
+                            toastColumn.toastCount = toastColumn.toastStack.length;
                             limitStack();
                         }
                     }
@@ -97,6 +103,7 @@ Scope {
                         const idx = toastColumn.toastStack.indexOf(toastObj);
                         if (idx >= 0) {
                             toastColumn.toastStack.splice(idx, 1);
+                            toastColumn.toastCount = toastColumn.toastStack.length;
                         }
                     }
 
@@ -105,6 +112,7 @@ Scope {
                             const old = toastColumn.toastStack.shift();
                             if (old) old.dismiss();
                         }
+                        toastColumn.toastCount = toastColumn.toastStack.length;
                     }
 
                     Component.onDestruction: {
@@ -112,6 +120,7 @@ Scope {
                             if (toastColumn.toastStack[i]) toastColumn.toastStack[i].destroy();
                         }
                         toastColumn.toastStack = [];
+                        toastColumn.toastCount = 0;
                     }
                 }
             }

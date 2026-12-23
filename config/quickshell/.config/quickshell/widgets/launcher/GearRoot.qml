@@ -64,12 +64,8 @@ Item {
         if (!app)
             return;
 
-        if (LauncherState.searching) {
-            hub.setQuery(app.name);
-        } else {
-            AppModel.launch(app);
-            LauncherState.close();
-        }
+        AppModel.launch(app);
+        LauncherState.close();
     }
 
     function focusSearch() {
@@ -312,10 +308,19 @@ Item {
     // ============================================================
     Connections {
         function onSearchingChanged() {
-            if (LauncherState.searching)
+            if (LauncherState.searching) {
                 root.cGear.beginSpin();
-            else
+                // Solo el engranaje central muestra los resultados: los
+                // satélites ocultan su corona para no enseñar apps ajenas.
+                root.rGear.crownVisible = false;
+                root.lGear.crownVisible = false;
+                root.eGear.crownVisible = false;
+            } else {
                 root.cGear.endSpin();
+                root.rGear.crownVisible = true;
+                root.lGear.crownVisible = true;
+                root.eGear.crownVisible = true;
+            }
         }
 
         target: LauncherState

@@ -58,6 +58,8 @@ Item {
         s: root.s
         showSystem: SettingsService.lockShowSystem
         secure: root.ctx ? root.ctx.secure : true
+        // El warmup invisible no debe animar el parpadeo de "BLOQUEADO".
+        active: root.interactive || root.ctx !== LockService
         stage: root.ctx ? root.ctx.stage : "dormant"
     }
 

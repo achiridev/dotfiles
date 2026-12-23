@@ -11,6 +11,7 @@ Item {
     property real s: 1
     property bool showSystem: true
     property bool secure: true
+    property bool active: true
     property string stage: "dormant"
 
     readonly property bool hasBattery: BatteryService.percentage > 0
@@ -111,7 +112,7 @@ Item {
 
                 SequentialAnimation on opacity {
                     id: secureBlink
-                    running: !root.secure
+                    running: root.active && !root.secure
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.3; duration: 380 }
                     NumberAnimation { to: 1.0; duration: 380 }

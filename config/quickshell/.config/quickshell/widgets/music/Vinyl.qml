@@ -61,6 +61,15 @@ Item {
         }
     }
 
+    Component.onCompleted: {
+        // Si se instancia ya reproduciendo (p. ej. tras carga perezosa del
+        // popup), onPlayingChanged no llega a dispararse.
+        if (root.playing) {
+            if (spin.paused) spin.resume()
+            else if (!spin.running) spin.start()
+        }
+    }
+
     // Halo que late al cambiar de pista.
     Rectangle {
         id: halo

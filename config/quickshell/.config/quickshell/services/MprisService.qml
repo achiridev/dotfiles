@@ -348,13 +348,17 @@ Singleton {
 
     function seekTo(secs) {
         const p = root.activePlayer;
-        if (p && p.canSeek && p.positionSupported) p.setPosition(secs);
+        // En Quickshell `position` es una propiedad con setter (setPosition
+        // en C++), no un método QML invocable.
+        if (p && p.canSeek && p.positionSupported) p.position = secs;
     }
 
     function setVolume(v) {
         const p = root.activePlayer;
         if (p && p.volumeSupported && p.canControl) {
-            p.setVolume(Math.max(0, Math.min(1, v)));
+            // `volume` es propiedad con setter (setVolume en C++); llamar a
+            // p.setVolume() desde QML lanzaba TypeError.
+            p.volume = Math.max(0, Math.min(1, v));
         }
     }
 

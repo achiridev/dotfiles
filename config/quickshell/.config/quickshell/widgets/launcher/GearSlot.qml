@@ -53,6 +53,7 @@ Rectangle {
 
     width: root.effW
     height: root.effH
+    visible: root.app !== null
     radius: AppTheme.radiusLarge
     // Posición polar respecto al centro del dial (0,0 de su parent dial).
     x: Math.cos(root.angleDeg * Math.PI / 180) * root.effOrbit - root.width / 2

@@ -229,6 +229,18 @@ Item {
             delegate: Item {
                 id: cell
 
+                // En búsqueda el anillo solo contiene resultados: no se envuelve
+                // (evita repetir apps cuando hay menos de 8 coincidencias).
+                readonly property int rawIndex: root.crownPage + index
+                readonly property bool hasApp: {
+                    const n = AppModel.ringCount;
+                    if (n === 0)
+                        return false;
+                    if (AppModel.searchActive)
+                        return cell.rawIndex >= 0 && cell.rawIndex < n;
+                    return true;
+                }
+
             // Origen en el centro del engranaje para coordenadas polares.
             x: disc.width / 2
             y: disc.height / 2
@@ -246,7 +258,7 @@ Item {
                 // En los satélites (escala ~0.33) las etiquetas no se leen:
                 // se ocultan para no apelmazar la corona.
                 showLabel: root.gearScale > 0.55
-                app: AppModel.ringApps[AppModel.mod(root.crownPage + index, AppModel.ringCount)]
+                app: cell.hasApp ? AppModel.ringApps[AppModel.mod(cell.rawIndex, AppModel.ringCount)] : null
                 onClicked: (app) => {
                     return root.clickedSlot(app);
                 }

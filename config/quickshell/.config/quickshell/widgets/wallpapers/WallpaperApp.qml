@@ -20,6 +20,11 @@ Item {
             forceActiveFocus()
     }
 
+    Component.onCompleted: {
+        if (visible)
+            Qt.callLater(root.forceActiveFocus)
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: AppTheme.paddingLarge
@@ -228,6 +233,7 @@ Item {
                             from: 0; to: 360
                             duration: 900
                             loops: Animation.Infinite
+                            running: WallpaperService.loading
                         }
                     }
 

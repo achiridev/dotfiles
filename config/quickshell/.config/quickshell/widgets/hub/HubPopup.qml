@@ -22,9 +22,16 @@ PopupWindow {
 
     readonly property bool hovered: hoverHandler.hovered
     readonly property bool hasPlayer: MprisService.activePlayer !== null
+    // El contenido pesado vive en un Loader (solo mientras el popup está
+    // abierto). Se conserva la última altura para que al reabrir no salte.
+    readonly property real contentHeight: contentLoader.item ? contentLoader.item.implicitHeight : 0
+    property real lastContentHeight: 420
+    onContentHeightChanged: {
+        if (contentHeight > 0)
+            lastContentHeight = contentHeight
+    }
     // Mientras se arrastra un slider el popup no debe cerrarse por perder hover.
-    readonly property bool interacting: brightnessSlider.dragging
-        || outputDevice.dragging || inputDevice.dragging
+    readonly property bool interacting: contentLoader.item ? contentLoader.item.dragging : false
 
     visible: shown
 
@@ -71,7 +78,8 @@ PopupWindow {
     Rectangle {
         id: card
         width: popup.implicitWidth
-        implicitHeight: layout.implicitHeight + (AppTheme.paddingLarge + AppTheme.paddingSmall) * 2
+        implicitHeight: (contentLoader.item ? contentLoader.item.implicitHeight : popup.lastContentHeight)
+            + (AppTheme.paddingLarge + AppTheme.paddingSmall) * 2
         radius: AppTheme.radiusLarge
         color: AppTheme.bgPopup
         border.width: 1
@@ -87,11 +95,24 @@ PopupWindow {
             id: hoverHandler
         }
 
-        RowLayout {
-            id: layout
+        Loader {
+            id: contentLoader
             anchors.fill: parent
             anchors.margins: AppTheme.paddingLarge + AppTheme.paddingSmall
+            active: popup.shown || popup.requestOpen
+            sourceComponent: contentComponent
+        }
+    }
+
+    Component {
+        id: contentComponent
+
+        RowLayout {
+            id: layout
+            width: parent.width
             spacing: 18
+            readonly property bool dragging: brightnessSlider.dragging
+                || outputDevice.dragging || inputDevice.dragging
 
             // ═══════════════════ COLUMNA IZQUIERDA: MÚSICA ═══════════════
             ColumnLayout {
@@ -123,7 +144,9 @@ PopupWindow {
                     Layout.preferredHeight: 168
                     size: 168
                     source: MprisService.effectiveArtUrl
-                    playing: MprisService.isPlaying
+                    // Solo gira mientras el popup está visible: oculta no
+                    // consume frames de animación.
+                    playing: MprisService.isPlaying && popup.shown
                     showTonearm: true
                 }
 

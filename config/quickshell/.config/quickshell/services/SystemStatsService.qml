@@ -198,14 +198,15 @@ Singleton {
         if (root.hasLaptopTemp) laptopTempFile.reload()
         if (root.hasNvmeTemp) nvmeTempFile.reload()
         if (root.hasNvmeTemp2) nvmeTemp2File.reload()
-        // Frecuencias y EPP: lecturas de archivo baratas, siempre activas.
-        freqFile.reload()
-        minFreqFile.reload()
-        maxFreqFile.reload()
-        eppFile.reload()
+        // Frecuencias/EPP solo los consume EnergySection o el popup (detailed):
+        // en reposo no hace falta releer 4 archivos cada 3 s.
         // Sondeo de núcleos (un `cat` por sensor) y nvidia-smi solo cuando
         // alguien los está mirando.
         if (root.detailed) {
+            freqFile.reload()
+            minFreqFile.reload()
+            maxFreqFile.reload()
+            eppFile.reload()
             root.__pollCoreTemps()
             root.__pollGpu()
         }

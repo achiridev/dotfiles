@@ -14,7 +14,13 @@ Rectangle {
     readonly property real hubSize: AppTheme.launcherCenterSize
     readonly property var focusApp: AppModel.focusApp()
     property bool hubSearching: false
-    property int resultIndex: 0
+    // Selección actual dentro de los resultados = offset del anillo filtrado.
+    readonly property int resultIndex: {
+        const n = SearchEngine.results.length;
+        if (n === 0)
+            return 0;
+        return AppModel.mod(AppModel.offset, n);
+    }
     // Posición/escala/visibilidad controladas por GearRoot: el hub viaja con
     // el engranaje central durante la transición de cambio de página.
     property real hubX: 0
@@ -55,14 +61,20 @@ Rectangle {
     // ============================================================
     // NAVEGACIÓN POR TECLADO (browse vs búsqueda)
     // ============================================================
-    // Left/Right solo orbitan el anillo en modo browse. En búsqueda NO se
-    // aceptan: dejan que el TextInput maneje el cursor (editar la query).
+    // Left/Right: en búsqueda cambian entre los resultados encontrados; en
+    // modo normal orbitan el anillo completo.
     function arrowLeft() {
-        LauncherState.rotate(-1);
+        if (root.hubSearching)
+            root.moveResult(-1);
+        else
+            LauncherState.rotate(-1);
     }
 
     function arrowRight() {
-        LauncherState.rotate(1);
+        if (root.hubSearching)
+            root.moveResult(1);
+        else
+            LauncherState.rotate(1);
     }
 
     function arrowUp() {
@@ -80,15 +92,12 @@ Rectangle {
     }
 
     function moveResult(dir) {
-        const n = SearchEngine.results.length;
-        if (n === 0)
+        if (SearchEngine.results.length === 0)
             return ;
 
-        root.resultIndex = ((root.resultIndex + dir) % n + n) % n;
-        const idx = AppModel.apps.indexOf(SearchEngine.results[root.resultIndex]);
-        if (idx >= 0)
-            AppModel.alignToIndex(idx);
-
+        // El anillo filtrado contiene solo los resultados: navegar por él
+        // mueve la selección entre las apps encontradas.
+        AppModel.navigate(dir);
     }
 
     function confirm() {
@@ -111,12 +120,8 @@ Rectangle {
     // ============================================================
     function applyQuery(q) {
         SearchEngine.setQuery(q);
-        if (SearchEngine.searching) {
+        if (SearchEngine.searching)
             SearchEngine.alignToTop();
-            root.resultIndex = 0;
-        } else {
-            root.resultIndex = 0;
-        }
     }
 
     function focusSearch() {
@@ -258,7 +263,7 @@ Rectangle {
                 id: focusName
 
                 width: parent.width
-                visible: !root.showingSearch && root.currentDisplayName !== ""
+                visible: !root.hubSearching && root.currentDisplayName !== ""
                 text: root.currentDisplayName
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
@@ -271,7 +276,7 @@ Rectangle {
 
             Text {
                 width: parent.width
-                visible: root.showingSearch
+                visible: root.hubSearching
                 text: root.statusHint
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
@@ -295,18 +300,12 @@ Rectangle {
         Keys.onPressed: (event) => {
             switch (event.key) {
             case Qt.Key_Left:
-                // En búsqueda NO se acepta: el cursor del TextInput lo maneja el
-                // propio TextInput (editar en medio de la query).
-                if (!root.hubSearching) {
-                    root.arrowLeft();
-                    event.accepted = true;
-                }
+                root.arrowLeft();
+                event.accepted = true;
                 break;
             case Qt.Key_Right:
-                if (!root.hubSearching) {
-                    root.arrowRight();
-                    event.accepted = true;
-                }
+                root.arrowRight();
+                event.accepted = true;
                 break;
             case Qt.Key_Up:
                 root.arrowUp();
@@ -325,7 +324,6 @@ Rectangle {
                 if (searchInput.text.length > 0) {
                     searchInput.text = "";
                     SearchEngine.clear();
-                    root.resultIndex = 0;
                 } else {
                     LauncherState.close();
                 }
@@ -355,7 +353,6 @@ Rectangle {
                 searchInput.forceActiveFocus();
                 searchInput.text = "";
                 SearchEngine.clear();
-                root.resultIndex = 0;
                 AppModel.resetOffset();
                 AppModel.refresh();
             } else {
